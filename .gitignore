@@ -23,8 +23,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
-# Local database backup contains user data and session tokens.
-/dbfacturacion2.sql
 /database/*.sqlite
 /storage/**
 !/storage/**/
