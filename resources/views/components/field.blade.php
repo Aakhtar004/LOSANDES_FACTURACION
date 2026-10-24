@@ -1,0 +1,2 @@
+@props(['name','label','type'=>'text','value'=>''])
+<div class="field"><label for="{{ $name }}">{{ $label }}</label><input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" value="{{ $type==='password' ? '' : old($name,$value) }}" {{ $attributes->class(['control']) }} aria-describedby="{{ $name }}-error" @error($name) aria-invalid="true" @enderror>@error($name)<p class="field-error" id="{{ $name }}-error">{{ $message }}</p>@enderror</div>

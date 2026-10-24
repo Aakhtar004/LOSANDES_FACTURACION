@@ -1,0 +1,256 @@
+{
+  "label": "antes",
+  "base": "http://127.0.0.1:8012",
+  "consoleErrors": [],
+  "failedRequests": [],
+  "metrics": {
+    "prototype-desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bodyWidth": 1440,
+      "context": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "display": "none",
+        "position": "fixed",
+        "top": "76px"
+      },
+      "invoiceLayout": {
+        "x": 276,
+        "y": 186,
+        "width": 1132,
+        "height": 2777,
+        "display": "grid",
+        "position": "static",
+        "top": "auto"
+      },
+      "editor": {
+        "x": 276,
+        "y": 186,
+        "width": 820,
+        "height": 2777,
+        "display": "block",
+        "position": "static",
+        "top": "auto"
+      },
+      "summary": {
+        "x": 1114,
+        "y": 186,
+        "width": 294,
+        "height": 743,
+        "display": "block",
+        "position": "sticky",
+        "top": "95px"
+      },
+      "amount": {
+        "x": 503,
+        "y": 783,
+        "width": 158,
+        "height": 43,
+        "display": "block",
+        "position": "relative",
+        "top": "0px"
+      },
+      "moneySign": {
+        "x": 513,
+        "y": 794,
+        "width": 11,
+        "height": 18,
+        "display": "block",
+        "position": "absolute",
+        "top": "11px"
+      },
+      "amountInput": {
+        "x": 503,
+        "y": 783,
+        "width": 158,
+        "height": 43,
+        "display": "inline-block",
+        "position": "static",
+        "top": "auto"
+      }
+    },
+    "laravel-desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bodyWidth": 1440,
+      "context": null,
+      "invoiceLayout": {
+        "x": 276,
+        "y": 185,
+        "width": 1132,
+        "height": 2505,
+        "display": "grid",
+        "position": "static",
+        "top": "auto"
+      },
+      "editor": {
+        "x": 276,
+        "y": 185,
+        "width": 820,
+        "height": 2505,
+        "display": "block",
+        "position": "static",
+        "top": "auto"
+      },
+      "summary": {
+        "x": 1114,
+        "y": 185,
+        "width": 294,
+        "height": 578,
+        "display": "block",
+        "position": "sticky",
+        "top": "95px"
+      },
+      "amount": {
+        "x": 503,
+        "y": 739,
+        "width": 158,
+        "height": 64,
+        "display": "block",
+        "position": "relative",
+        "top": "0px"
+      },
+      "moneySign": null,
+      "amountInput": {
+        "x": 503,
+        "y": 760,
+        "width": 150,
+        "height": 43,
+        "display": "inline-block",
+        "position": "static",
+        "top": "auto"
+      }
+    },
+    "prototype-mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "bodyWidth": 390,
+      "context": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "display": "none",
+        "position": "fixed",
+        "top": "auto"
+      },
+      "invoiceLayout": {
+        "x": 13,
+        "y": 280,
+        "width": 364,
+        "height": 5281,
+        "display": "grid",
+        "position": "static",
+        "top": "auto"
+      },
+      "editor": {
+        "x": 13,
+        "y": 935,
+        "width": 364,
+        "height": 4626,
+        "display": "block",
+        "position": "static",
+        "top": "auto"
+      },
+      "summary": {
+        "x": 13,
+        "y": 280,
+        "width": 364,
+        "height": 637,
+        "display": "block",
+        "position": "static",
+        "top": "95px"
+      },
+      "amount": {
+        "x": 195,
+        "y": 1897,
+        "width": 149,
+        "height": 43,
+        "display": "block",
+        "position": "relative",
+        "top": "0px"
+      },
+      "moneySign": {
+        "x": 205,
+        "y": 1908,
+        "width": 11,
+        "height": 18,
+        "display": "block",
+        "position": "absolute",
+        "top": "11px"
+      },
+      "amountInput": {
+        "x": 195,
+        "y": 1897,
+        "width": 149,
+        "height": 43,
+        "display": "inline-block",
+        "position": "static",
+        "top": "auto"
+      }
+    },
+    "laravel-mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "bodyWidth": 390,
+      "context": null,
+      "invoiceLayout": {
+        "x": 13,
+        "y": 219,
+        "width": 364,
+        "height": 4626,
+        "display": "grid",
+        "position": "static",
+        "top": "auto"
+      },
+      "editor": {
+        "x": 13,
+        "y": 775,
+        "width": 364,
+        "height": 4070,
+        "display": "block",
+        "position": "static",
+        "top": "auto"
+      },
+      "summary": {
+        "x": 13,
+        "y": 219,
+        "width": 364,
+        "height": 538,
+        "display": "block",
+        "position": "static",
+        "top": "95px"
+      },
+      "amount": {
+        "x": 195,
+        "y": 1621,
+        "width": 149,
+        "height": 64,
+        "display": "block",
+        "position": "relative",
+        "top": "0px"
+      },
+      "moneySign": null,
+      "amountInput": {
+        "x": 195,
+        "y": 1642,
+        "width": 149,
+        "height": 43,
+        "display": "inline-block",
+        "position": "static",
+        "top": "auto"
+      }
+    }
+  }
+}

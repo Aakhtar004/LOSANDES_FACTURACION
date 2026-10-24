@@ -15,18 +15,6 @@ class Factura extends Model implements Auditable
     protected $table = 'tb_facturas';
 
     protected $primaryKey = 'id_factura';
-    // Unless specified otherwise, I assume standard ID or id_factura?
-    // Plan doesn't explicitly name the ID field in the bullet points for Factura,
-    // but looking at usage context, usually standard naming.
-    // Wait, Diccionario section says "tb_clientes... id_cliente".
-    // I should check the SQL script or assume id_factura or id.
-    // I'll stick to convention or plan guidance.
-    // Plan doesn't explicitly name the ID column for Factura in the "Campos" list like it did for Usuario.
-    // However, looking at the relationships, consistency suggests id_factura?
-    // But let's check the relationships section: "usuario", "cliente".
-    // I'll check the SQL script via read_file to be sure about the PK.
-
-    // Fillable based on plan
     protected $fillable = [
         'id_usuario_creador',
         'id_cliente',
@@ -41,6 +29,9 @@ class Factura extends Model implements Auditable
         'costo_ing_hora_extra',
         'costo_ing_tramite',
         'costo_ing_tarja',
+        'costo_ing_rampa',
+        'costo_ing_montacarga',
+        'estado_manual',
         'costo_ing_almacenaje',
         // Costos Salida
         'costo_sal_balanza',
@@ -114,6 +105,9 @@ class Factura extends Model implements Auditable
 
     protected $casts = [
         'estado_sistema' => 'boolean',
+        'estado_manual' => 'boolean',
+        'costo_ing_rampa' => 'decimal:2',
+        'costo_ing_montacarga' => 'decimal:2',
         'almacenaje_modo_compartido' => 'boolean',
     ];
 
@@ -129,7 +123,7 @@ class Factura extends Model implements Auditable
             $totalSalidas += $salida->subtotal;
         }
         // Fallback a campos legacy si no hay salidas nuevas
-        if ($totalSalidas == 0) {
+        if ($this->salidas->isEmpty()) {
             $totalSalidas = (float)$this->costo_sal_balanza
                           + (float)$this->costo_sal_zofra
                           + (float)$this->costo_sal_formato
@@ -146,10 +140,12 @@ class Factura extends Model implements Auditable
             $this->costo_ing_hora_extra,
             $this->costo_ing_tramite,
             $this->costo_ing_tarja,
+            $this->costo_ing_rampa,
+            $this->costo_ing_montacarga,
             $this->costo_ing_almacenaje,
         ];
 
-        $this->monto_total_calculado = collect($costos)->sum() + $totalSalidas;
+        $this->monto_total_calculado = round(collect($costos)->sum() + $totalSalidas, 2);
     }
 
     /**
@@ -173,7 +169,7 @@ class Factura extends Model implements Auditable
             $saldo = (float)$this->monto_total_calculado - $totalPagadoPen;
 
             if ($tieneSalidas) {
-                $this->estado_factura = $saldo <= 0 ? 'CANCELADO' : 'ADEUDADO';
+                $this->estado_factura = round($saldo, 2) <= 0 ? 'CANCELADO' : 'ADEUDADO';
             } else {
                 $this->estado_factura = $totalPagadoPen > 0 ? 'PAGADO' : 'PENDIENTE';
             }

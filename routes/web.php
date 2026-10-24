@@ -22,6 +22,9 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    Route::get('auditoria', [\App\Http\Controllers\AuditoriaController::class, 'index'])->middleware('role:ROL_ADMIN')->name('auditoria.index');
+    Route::patch('clientes/{cliente}/reactivar', [ClienteController::class, 'reactivar'])->name('clientes.reactivar');
+
     // Clientes
     Route::resource('clientes', ClienteController::class);
 

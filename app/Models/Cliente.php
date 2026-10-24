@@ -11,6 +11,8 @@ class Cliente extends Model implements Auditable
     use HasFactory;
     use \OwenIt\Auditing\Auditable;
 
+    public function facturas() { return $this->hasMany(Factura::class, 'id_cliente', 'id_cliente'); }
+
     protected $table = 'tb_clientes';
 
     protected $primaryKey = 'id_cliente';

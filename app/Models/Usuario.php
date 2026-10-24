@@ -14,6 +14,8 @@ class Usuario extends Authenticatable implements Auditable
     use HasFactory, HasRoles, Notifiable;
     use \OwenIt\Auditing\Auditable;
 
+    protected static function newFactory() { return \Database\Factories\UserFactory::new(); }
+
     protected $table = 'tb_usuarios';
 
     protected $primaryKey = 'id_usuario';

@@ -1,431 +1,75 @@
-/**
- * Calculadora de Facturas - Alpine.js Component
- * Incluye gestión de almacenaje mensual
- */
-
-document.addEventListener('alpine:init', () => {
-    console.log('🔧 Alpine.js inicializado - Registrando facturaCalculator');
-    
-    Alpine.data('facturaCalculator', (initialData = {}, almacenajesExistentes = [], fechaInicio = '', fechaFin = '', moneda = 'PEN', tipoCambio = 1.0000, salidasExistentes = [], pagosExistentes = [], estadoActual = '') => {
-        console.log('📊 facturaCalculator - Datos iniciales recibidos:', initialData);
-        console.log('📦 Almacenajes existentes:', almacenajesExistentes);
-        console.log('💱 Moneda:', moneda, 'Tipo Cambio:', tipoCambio);
-        
-        return {
-            // Costos de Ingreso
-            costo_ing_balanza: parseFloat(initialData.costo_ing_balanza) || 0,
-            costo_ing_zofra: parseFloat(initialData.costo_ing_zofra) || 0,
-            costo_ing_formato: parseFloat(initialData.costo_ing_formato) || 0,
-            costo_ing_descarga: parseFloat(initialData.costo_ing_descarga) || 0,
-            costo_ing_hora_extra: parseFloat(initialData.costo_ing_hora_extra) || 0,
-            costo_ing_tramite: parseFloat(initialData.costo_ing_tramite) || 0,
-            costo_ing_tarja: parseFloat(initialData.costo_ing_tarja) || 0,
-            
-            // Costos de Salida
-            costo_sal_balanza: parseFloat(initialData.costo_sal_balanza) || 0,
-            costo_sal_zofra: parseFloat(initialData.costo_sal_zofra) || 0,
-            costo_sal_formato: parseFloat(initialData.costo_sal_formato) || 0,
-            costo_sal_carga: parseFloat(initialData.costo_sal_carga) || 0,
-            costo_sal_hora_extra: parseFloat(initialData.costo_sal_hora_extra) || 0,
-            costo_sal_tramite: parseFloat(initialData.costo_sal_tramite) || 0,
-            
-            // Almacenaje por períodos de 30 días
-            almacenaje: {
-                fechaInicio: fechaInicio || '',
-                fechaFin:    fechaFin    || '',
-                moneda:      moneda      || 'PEN',
-                tipoCambio:  parseFloat(tipoCambio) || 1.0000,
-                modoCompartido: Boolean(Number(initialData.almacenaje_modo_compartido ?? 0)),
-                periodos:      [],
-                totalOriginal: 0,
-                totalBase:     0
-            },
-
-            // Salidas múltiples
-            salidas:      [],
-            salidaActiva: 0,
-
-            // Pagos adelantados
-            pagos:       [],
-            pagoActivo:  0,
-            estadoFactura: estadoActual || '',   // valor del select (vacío = auto)
-            
-            // Inicialización
-            init() {
-                console.log('✅ facturaCalculator inicializado con valores:', this.$data);
-                console.log('💰 Total inicial calculado:', this.total);
-                
-                // Cargar almacenajes existentes si hay
-                if (almacenajesExistentes && almacenajesExistentes.length > 0) {
-                    console.log('✅ Cargando almacenajes existentes...');
-                    this.almacenaje.periodos = almacenajesExistentes.map((alm, index) => {
-                        const inicio = new Date(alm.fecha_inicio + 'T00:00:00');
-                        const fin = new Date(alm.fecha_fin + 'T00:00:00');
-                        const dias = Math.ceil((fin - inicio) / (1000 * 60 * 60 * 24)) + 1;
-                        const parcial = dias < 30;
-                        
-                        return {
-                            label: `Período ${index + 1}`,
-                            inicio: alm.fecha_inicio,
-                            fin: alm.fecha_fin,
-                            dias: dias,
-                            parcial: parcial,
-                            incluir: alm.incluir !== undefined ? Boolean(alm.incluir) : true,
-                            monto: parseFloat(alm.monto_original) || 0
-                        };
-                    });
-                    this.calcularTotalAlmacenaje();
-                    console.log('✅ Almacenajes cargados:', this.almacenaje.periodos);
-                } else {
-                    console.log('ℹ️ No hay almacenajes existentes para cargar');
-                }
-                
-                // Cargar salidas existentes (nueva tabla o legacy)
-                if (salidasExistentes && salidasExistentes.length > 0) {
-                    console.log('✅ Cargando salidas existentes...');
-                    this.salidas = salidasExistentes.map(s => ({
-                        nro_salida:           s.nro_salida           || '',
-                        costo_sal_balanza:    parseFloat(s.costo_sal_balanza)    || 0,
-                        costo_sal_zofra:      parseFloat(s.costo_sal_zofra)      || 0,
-                        costo_sal_formato:    parseFloat(s.costo_sal_formato)    || 0,
-                        costo_sal_carga:      parseFloat(s.costo_sal_carga)      || 0,
-                        costo_sal_hora_extra: parseFloat(s.costo_sal_hora_extra) || 0,
-                        costo_sal_tramite:    parseFloat(s.costo_sal_tramite)    || 0,
-                    }));
-                    this.salidaActiva = 0;
-                    console.log('✅ Salidas cargadas:', this.salidas);
-                } else {
-                    console.log('ℹ️ No hay salidas existentes para cargar');
-                }
-
-                // Cargar pagos existentes
-                if (pagosExistentes && pagosExistentes.length > 0) {
-                    this.pagos = pagosExistentes.map(p => ({
-                        monto:       parseFloat(p.monto)       || 0,
-                        fecha:       p.fecha                  || '',
-                        moneda:      p.moneda                 || 'PEN',
-                        tipo_cambio: parseFloat(p.tipo_cambio) || 1.0000,
-                        notas:       p.notas                  || '',
-                    }));
-                    this.pagoActivo = 0;
-                }
-
-                // Watch para detectar cambios en los costos
-                this.$watch('costo_ing_balanza', value => console.log('💵 costo_ing_balanza cambió a:', value));
-                this.$watch('almacenaje.totalBase', value => console.log('💰 Total almacenaje base cambió a:', value));
-                this.$watch('total', value => console.log('💰 Total recalculado:', value));
-            },
-            
-            /**
-             * Formatea la fecha en formato DD/MM/YYYY
-             */
-            formatearFecha(fecha) {
-                const [year, month, day] = fecha.split('-');
-                return `${day}/${month}/${year}`;
-            },
-            
-            /**
-             * Genera/actualiza los períodos de 30 días de almacenaje.
-             * SMART MERGE: conserva los montos ya ingresados en períodos existentes.
-             * Solo agrega períodos nuevos y elimina los que ya no encajan en el rango.
-             * NO hace un reemplazo total del array para no perder datos ingresados.
-             */
-            generarPeriodos() {
-                if (!this.almacenaje.fechaInicio || !this.almacenaje.fechaFin) {
-                    this.almacenaje.periodos = [];
-                    return;
-                }
-
-                const periodosPrevios = [...this.almacenaje.periodos];
-
-                // PROTECCIÓN: no permitir que fechaFin elimine períodos que ya tienen monto
-                const minSegura = this.minFechaFinSegura;
-                if (minSegura && this.almacenaje.fechaFin < minSegura) {
-                    alert(
-                        `⚠️ No puedes reducir la fecha de fin hasta esa fecha.\n\n` +
-                        `Hay períodos con montos registrados cuya cobertura llega hasta: ${minSegura}\n\n` +
-                        `Si necesitas eliminar esos períodos, usa el botón 🗑 de cada uno primero.`
-                    );
-                    // Revertir la fecha al mínimo permitido
-                    this.almacenaje.fechaFin = minSegura;
-                    return;
-                }
-
-                const inicio = new Date(this.almacenaje.fechaInicio + 'T00:00:00');
-                const fin    = new Date(this.almacenaje.fechaFin   + 'T00:00:00');
-
-                if (inicio > fin) {
-                    alert('La fecha de inicio debe ser anterior o igual a la fecha de fin');
-                    return;
-                }
-
-                // Construir el set de períodos que DEBERÍAN existir según las fechas actuales
-                const periodosNuevos = [];
-                let fechaActual = new Date(inicio);
-
-                while (fechaActual <= fin) {
-                    const fIni = new Date(fechaActual);
-                    const fFin = new Date(fechaActual);
-                    fFin.setDate(fFin.getDate() + 29);
-
-                    if (fFin > fin) {
-                        fFin.setTime(fin.getTime());
-                    }
-
-                    const inicioStr = fIni.toISOString().split('T')[0];
-                    const finStr    = fFin.toISOString().split('T')[0];
-
-                    // Buscar período existente por fecha de INICIO (el fin puede cambiar si se ajusta fechaFin)
-                    const existente = periodosPrevios.find(
-                        p => p.inicio === inicioStr
-                    );
-                    const respaldo = periodosPrevios[periodosNuevos.length];
-
-                    periodosNuevos.push({
-                        label:   `Período ${periodosNuevos.length + 1}`,
-                        inicio:  inicioStr,
-                        fin:     finStr,
-                        dias:    Math.ceil((fFin - fIni) / (1000 * 60 * 60 * 24)) + 1,
-                        parcial: fFin < new Date(fin.getTime()),
-                        incluir: existente ? existente.incluir : (respaldo ? respaldo.incluir : true),
-                        monto:   existente ? existente.monto   : (respaldo ? respaldo.monto : 0)
-                    });
-
-                    if (fFin.getTime() >= fin.getTime()) {
-                        break;
-                    }
-
-                    if (this.almacenaje.modoCompartido) {
-                        fechaActual = new Date(fFin);
-                    } else {
-                        fechaActual = new Date(fFin);
-                        fechaActual.setDate(fechaActual.getDate() + 1);
-                    }
-                }
-
-                this.almacenaje.periodos = periodosNuevos;
-                this.calcularTotalAlmacenaje();
-            },
-
-            /**
-             * Elimina un período de almacenaje con confirmación.
-             * Si el período tiene un monto > 0 pide confirmación explícita.
-             */
-            deletePeriodo(index) {
-                const periodo = this.almacenaje.periodos[index];
-                if (!periodo) return;
-
-                let mensaje = `¿Eliminar el ${periodo.label} (${periodo.inicio} → ${periodo.fin})?`;
-                if (parseFloat(periodo.monto) > 0) {
-                    mensaje = `⚠️ El ${periodo.label} tiene un monto de ${periodo.monto} registrado.\n\n¿Estás seguro de que deseas eliminarlo? Esta acción no se puede deshacer.`;
-                }
-
-                if (!confirm(mensaje)) return;
-
-                this.almacenaje.periodos.splice(index, 1);
-
-                // Re-etiquetar los períodos restantes
-                this.almacenaje.periodos.forEach((p, i) => {
-                    p.label = `Período ${i + 1}`;
-                });
-
-                this.calcularTotalAlmacenaje();
-            },
-
-            /**
-             * Fecha mínima permitida para fechaFin:
-             * el fin más tardío de todos los períodos que tienen monto > 0.
-             * Si ningún período tiene monto, no hay restricción (devuelve '').
-             */
-            get minFechaFinSegura() {
-                const conMonto = this.almacenaje.periodos.filter(
-                    p => p.incluir && parseFloat(p.monto) > 0
-                );
-                if (conMonto.length === 0) return '';
-                return conMonto.reduce((max, p) => p.fin > max ? p.fin : max, '');
-            },
-
-
-            calcularTotalAlmacenaje() {
-                // Calcular total original (en la moneda seleccionada)
-                this.almacenaje.totalOriginal = this.almacenaje.periodos.reduce((sum, periodo) => {
-                    if (periodo.incluir) {
-                        return sum + parseFloat(periodo.monto || 0);
-                    }
-                    return sum;
-                }, 0);
-                
-                // Calcular total base (siempre en PEN)
-                if (this.almacenaje.moneda === 'USD') {
-                    this.almacenaje.totalBase = this.almacenaje.totalOriginal * parseFloat(this.almacenaje.tipoCambio || 1);
-                } else {
-                    this.almacenaje.totalBase = this.almacenaje.totalOriginal;
-                }
-                
-                console.log('💰 Total Original:', this.almacenaje.totalOriginal, this.almacenaje.moneda);
-                console.log('💰 Total Base (PEN):', this.almacenaje.totalBase);
-            },
-            
-            /**
-             * Calcula el total sumando todos los costos (siempre en PEN)
-             */
-            get total() {
-                const ingreso =
-                    parseFloat(this.costo_ing_balanza    || 0) +
-                    parseFloat(this.costo_ing_zofra      || 0) +
-                    parseFloat(this.costo_ing_formato    || 0) +
-                    parseFloat(this.costo_ing_descarga   || 0) +
-                    parseFloat(this.costo_ing_hora_extra || 0) +
-                    parseFloat(this.costo_ing_tramite    || 0) +
-                    parseFloat(this.costo_ing_tarja      || 0) +
-                    parseFloat(this.almacenaje.totalBase || 0);
-
-                return ingreso + this.totalSalidas;
-            },
-
-            /**
-             * Suma de todas las salidas — GETTER REACTIVO.
-             * Alpine rastrea this.salidas[i].costo_sal_* automáticamente.
-             */
-            get totalSalidas() {
-                return this.salidas.reduce((sum, s) => {
-                    return sum
-                         + (parseFloat(s.costo_sal_balanza)    || 0)
-                         + (parseFloat(s.costo_sal_zofra)      || 0)
-                         + (parseFloat(s.costo_sal_formato)    || 0)
-                         + (parseFloat(s.costo_sal_carga)      || 0)
-                         + (parseFloat(s.costo_sal_hora_extra) || 0)
-                         + (parseFloat(s.costo_sal_tramite)    || 0);
-                }, 0);
-            },
-
-            
-            /**
-             * Añade una nueva salida vacía.
-             */
-            agregarSalida() {
-                this.salidas.push({
-                    nro_salida:           '',
-                    costo_sal_balanza:    0,
-                    costo_sal_zofra:      0,
-                    costo_sal_formato:    0,
-                    costo_sal_carga:      0,
-                    costo_sal_hora_extra: 0,
-                    costo_sal_tramite:    0,
-                });
-                this.salidaActiva = this.salidas.length - 1;
-            },
-
-            /**
-             * Elimina una salida con confirmación si tiene montos.
-             */
-            eliminarSalida(index) {
-                const s = this.salidas[index];
-                if (!s) return;
-                const sub = this.subtotalSalida(index);
-                let msg = `¿Eliminar Salida ${index + 1}?`;
-                if (sub > 0) {
-                    msg = `⚠️ La Salida ${index + 1} tiene un subtotal de S/ ${sub.toFixed(2)}.\n¿Estás seguro de que deseas eliminarla?`;
-                }
-                if (!confirm(msg)) return;
-                this.salidas.splice(index, 1);
-                if (this.salidaActiva >= this.salidas.length) {
-                    this.salidaActiva = Math.max(0, this.salidas.length - 1);
-                }
-                this.recalcularTotalSalidas();
-            },
-
-            /**
-             * Calcula el subtotal de una salida individual (usado en eliminarSalida).
-             */
-            subtotalSalida(index) {
-                const s = this.salidas[index];
-                if (!s) return 0;
-                return (parseFloat(s.costo_sal_balanza)    || 0)
-                     + (parseFloat(s.costo_sal_zofra)      || 0)
-                     + (parseFloat(s.costo_sal_formato)    || 0)
-                     + (parseFloat(s.costo_sal_carga)      || 0)
-                     + (parseFloat(s.costo_sal_hora_extra) || 0)
-                     + (parseFloat(s.costo_sal_tramite)    || 0);
-            },
-
-            /**
-             * Subtotal de costos de ingreso (getter reactivo).
-             */
-            get subtotalIngreso() {
-                return (parseFloat(this.costo_ing_balanza)    || 0)
-                     + (parseFloat(this.costo_ing_zofra)      || 0)
-                     + (parseFloat(this.costo_ing_formato)    || 0)
-                     + (parseFloat(this.costo_ing_descarga)   || 0)
-                     + (parseFloat(this.costo_ing_hora_extra) || 0)
-                     + (parseFloat(this.costo_ing_tramite)    || 0)
-                     + (parseFloat(this.costo_ing_tarja)      || 0)
-                     + (parseFloat(this.almacenaje.totalBase) || 0);
-            },
-
-            /**
-             * Total de todos los pagos convertidos a PEN — GETTER REACTIVO.
-             */
-            get totalPagosPen() {
-                return this.pagos.reduce((sum, p) => {
-                    const monto = parseFloat(p.monto) || 0;
-                    const tc    = parseFloat(p.tipo_cambio) || 1;
-                    return sum + (p.moneda === 'USD' ? monto * tc : monto);
-                }, 0);
-            },
-
-            /**
-             * Saldo pendiente = Total factura − Total pagado en PEN.
-             */
-            get saldoPendiente() {
-                return this.total - this.totalPagosPen;
-            },
-
-            /**
-             * Estado sugerido en tiempo real (misma lógica que el backend).
-             * Sin salidas + sin pagos → PENDIENTE
-             * Sin salidas + con pagos → PAGADO
-             * Con salidas + saldo > 0 → ADEUDADO
-             * Con salidas + saldo ≤ 0 → CANCELADO
-             */
-            get estadoSugerido() {
-                const tieneSalidas = this.salidas.length > 0;
-                if (tieneSalidas) {
-                    return this.saldoPendiente <= 0 ? 'CANCELADO' : 'ADEUDADO';
-                }
-                return this.totalPagosPen > 0 ? 'PAGADO' : 'PENDIENTE';
-            },
-
-            /**
-             * Añade un nuevo pago vacío.
-             */
-            agregarPago() {
-                this.pagos.push({
-                    monto:       0,
-                    fecha:       new Date().toISOString().slice(0, 10),
-                    moneda:      'PEN',
-                    tipo_cambio: 1.0000,
-                    notas:       '',
-                });
-                this.pagoActivo = this.pagos.length - 1;
-            },
-
-            /**
-             * Elimina un pago con confirmación.
-             */
-            eliminarPago(index) {
-                const p = this.pagos[index];
-                if (!p) return;
-                const monto = parseFloat(p.monto) || 0;
-                const msg = monto > 0
-                    ? `⚠️ El Pago ${index + 1} registra ${p.moneda} ${monto.toFixed(2)}.\n¿Estás seguro de que deseas eliminarlo?`
-                    : `¿Eliminar Pago ${index + 1}?`;
-                if (!confirm(msg)) return;
-                this.pagos.splice(index, 1);
-                if (this.pagoActivo >= this.pagos.length) {
-                    this.pagoActivo = Math.max(0, this.pagos.length - 1);
-                }
-            },
-        };
-    });
+export const round = n => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+export const money = n => 'S/ ' + Number(n || 0).toLocaleString('es-PE', {minimumFractionDigits:2, maximumFractionDigits:2});
+export const dateToday = () => new Date().toLocaleDateString('sv-SE');
+const addDays = (date, n) => { const d = new Date(date+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
+export function periods(inicio, fin, compartido, previous = []) {
+    if (!inicio || !fin || fin < inicio) throw new Error('Completa un rango de fechas válido.');
+    if ((new Date(fin)-new Date(inicio))/86400000 > 3650) throw new Error('El rango no puede superar diez años.');
+    const result=[];
+    for(let start=inicio; start<=fin;) {
+        const end=addDays(start,29)<fin?addDays(start,29):fin;
+        const old=previous.find(p=>p.fecha_inicio===start) ?? previous[result.length];
+        result.push({fecha_inicio:start,fecha_fin:end,monto_original:old?.monto_original??0,incluir:old?.incluir??true});
+        if(end===fin) break;
+        start=addDays(end,compartido?0:1);
+        if(result.length>=150) throw new Error('Máximo 150 períodos.');
+    }
+    return result;
+}
+export default (initial, costs, hasErrors=false) => ({
+    data:structuredClone(initial), costs, busy:false,dirty:false,message:'',draftMessage:'',draftAvailable:false,contextVisible:false,salidaActiva:0,pagoActivo:0,inicio:'',fin:'',moneda:'PEN',tc:1,
+    money,
+    get saveStateLabel(){return this.message?'Error de validación':this.busy?'Guardando':this.dirty?'Cambios sin guardar':'Sin cambios pendientes';},
+    get saveStateShort(){return this.message?'Error':this.busy?'Guardando':this.dirty?'Sin guardar':'Sin cambios';},
+    get saveStateClass(){return this.message?'bad':this.busy||this.dirty?'warn':'good';},
+    get selectedClientName(){return this.data.client_name || 'Selecciona un cliente';},
+    get storageOriginal(){const value=round(this.data.almacenajes.reduce((n,a)=>n+(a.incluir?Number(a.monto_original||0):0),0));return (this.moneda==='USD'?'US$ ':'S/ ')+value.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});},
+    get draftKey(){return `losandes.factura.${initial.user}.${initial.id??'new'}`;},
+    init(){
+        this.hydrate();
+        try { this.draftAvailable=!hasErrors && !!localStorage.getItem(this.draftKey); } catch {}
+        this.$watch('data',()=>{this.dirty=true;clearTimeout(this.timer);this.timer=setTimeout(()=>this.saveDraft(),400);});
+        this.$nextTick(()=>{
+            if(!this.$refs.pageHead)return;
+            this.contextObserver=new IntersectionObserver(([entry])=>{this.contextVisible=!entry.isIntersecting;},{rootMargin:'-76px 0px 0px 0px',threshold:0});
+            this.contextObserver.observe(this.$refs.pageHead);
+        });
+        this.unload=e=>{if(this.dirty&&!this.busy){e.preventDefault();e.returnValue='';}};
+        window.addEventListener('beforeunload',this.unload);
+        this.invalid=e=>{if(e.target.name?.startsWith('salidas['))this.salidaActiva=Number(e.target.name.match(/\[(\d+)\]/)[1]);if(e.target.name?.startsWith('pagos['))this.pagoActivo=Number(e.target.name.match(/\[(\d+)\]/)[1]);this.message='Revisa los campos obligatorios e importes antes de guardar.';};
+        this.$el.addEventListener('invalid',this.invalid,true);
+    },
+    destroy(){clearTimeout(this.timer);this.contextObserver?.disconnect();window.removeEventListener('beforeunload',this.unload);this.$el.removeEventListener('invalid',this.invalid,true);},
+    hydrate(){
+        this.data.salidas ||= []; this.data.pagos ||= []; this.data.almacenajes ||= [];
+        this.data.almacenajes=this.data.almacenajes.map(a=>({...a,incluir:a.incluir!==false}));
+        this.inicio=this.data.almacenajes[0]?.fecha_inicio??'';
+        this.fin=this.data.almacenajes.at(-1)?.fecha_fin??'';
+        this.moneda=this.data.almacenajes[0]?.moneda??'PEN';
+        this.tc=Number(this.data.almacenajes[0]?.tipo_cambio??1);
+        this.salidaActiva=this.pagoActivo=0;
+    },
+    saveDraft(){if(this.busy)return;try{localStorage.setItem(this.draftKey,JSON.stringify({data:this.data,version:initial.version}));this.draftMessage='Borrador guardado en este navegador.';}catch{this.draftMessage='No se pudo guardar el borrador local.';}},
+    restoreDraft(){try{const saved=JSON.parse(localStorage.getItem(this.draftKey));if(saved?.data?.user!==initial.user)throw new Error();if(saved.version!==initial.version&&!confirm('La factura cambió desde este borrador. ¿Recuperar los valores locales?'))return;this.data=saved.data;this.hydrate();this.draftAvailable=false;this.dirty=true;}catch{this.message='No se pudo recuperar el borrador.';}},
+    discardDraft(){try{localStorage.removeItem(this.draftKey);}catch{}this.draftAvailable=false;this.draftMessage='Borrador descartado.';},
+    get ingreso(){return round(Object.keys(this.costs.ingreso).reduce((n,k)=>n+Number(this.data['costo_ing_'+k]||0),0));},
+    salidaTotal(s){return round(Object.keys(this.costs.salida).reduce((n,k)=>n+Number(s['costo_sal_'+k]||0),0));},
+    get salidas(){return round(this.data.salidas.reduce((n,s)=>n+this.salidaTotal(s),0));},
+    get almacenaje(){return round(this.data.almacenajes.reduce((n,a)=>n+(a.incluir?round(Number(a.monto_original)*(a.moneda==='USD'?Number(a.tipo_cambio):1)):0),0));},
+    pagoPen(p){return round(Number(p.monto)*(p.moneda==='USD'?Number(p.tipo_cambio):1));},
+    get pagado(){return round(this.data.pagos.reduce((n,p)=>n+this.pagoPen(p),0));},
+    get total(){return round(this.ingreso+this.salidas+this.almacenaje);},
+    get saldo(){return round(this.total-this.pagado);},
+    get suggested(){return this.data.salidas.length?(this.saldo<=0?'CANCELADO':'ADEUDADO'):(this.pagado>0?'PAGADO':'PENDIENTE');},
+    syncClientName(event){this.data.client_name=event.target.selectedOptions[0]?.textContent?.replace(' (inactivo)','')||'';},
+    formatDate(value){if(!value)return '';return new Intl.DateTimeFormat('es-PE',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(value+'T12:00:00Z'));},
+    periodDays(period){return Math.round((new Date(period.fecha_fin+'T12:00:00Z')-new Date(period.fecha_inicio+'T12:00:00Z'))/86400000)+1;},
+    addSalida(){if(this.data.salidas.length>=150){this.message='Máximo 150 salidas.';return;}this.data.salidas.push({nro_salida:'',...Object.fromEntries(Object.keys(this.costs.salida).map(k=>['costo_sal_'+k,0]))});this.salidaActiva=this.data.salidas.length-1;},
+    removeSalida(i){if(confirm('¿Eliminar esta salida y sus costos?')){this.data.salidas.splice(i,1);this.salidaActiva=Math.max(0,this.data.salidas.length-1);}},
+    addPago(){this.data.pagos.push({monto:0,fecha:dateToday(),moneda:'PEN',tipo_cambio:1,notas:''});this.pagoActivo=this.data.pagos.length-1;},
+    removePago(i){if(confirm('¿Eliminar este pago? El saldo se ajustará al guardar.')){this.data.pagos.splice(i,1);this.pagoActivo=Math.max(0,this.data.pagos.length-1);}},
+    removePeriodo(i){if(confirm('¿Quitar este período de almacenaje y su monto?'))this.data.almacenajes.splice(i,1);},
+    syncAlmacenaje(){if(this.moneda==='PEN')this.tc=1;this.data.almacenajes.forEach(a=>{a.moneda=this.moneda;a.tipo_cambio=this.moneda==='PEN'?1:this.tc;});},
+    generatePeriods(){try{const result=periods(this.inicio,this.fin,this.data.almacenaje_modo_compartido,this.data.almacenajes);if(this.data.almacenajes.some(a=>Number(a.monto_original)>0&&!result.some(b=>a.fecha_inicio===b.fecha_inicio&&a.fecha_fin===b.fecha_fin))&&!confirm('El rango cambia períodos con montos. ¿Continuar conservando los importes por orden?'))return;this.data.almacenajes=result;this.syncAlmacenaje();this.message='';}catch(e){this.message=e.message;}},
+    submit(e){if(this.busy){e.preventDefault();return;}if(!Number.isFinite(this.total)||this.total>99999999.99){e.preventDefault();this.message='El total excede el límite permitido.';return;}this.busy=true;clearTimeout(this.timer);},
 });

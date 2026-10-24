@@ -170,11 +170,12 @@ CREATE TABLE IF NOT EXISTS `tb_clientes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `tb_configuracion` (
-  `id_config` bigint(20) NOT NULL DEFAULT 0,
+  `id_config` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `llave` varchar(50) DEFAULT NULL,
-  `valor` enum('1','0') DEFAULT NULL,
+  `valor` varchar(255) DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
-  PRIMARY KEY (`id_config`) USING BTREE
+  PRIMARY KEY (`id_config`),
+  UNIQUE KEY `tb_configuracion_llave_unique` (`llave`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `tb_facturas` (
@@ -194,6 +195,8 @@ CREATE TABLE IF NOT EXISTS `tb_facturas` (
   `costo_ing_hora_extra` decimal(10,2) NOT NULL DEFAULT 0.00,
   `costo_ing_tramite` decimal(10,2) NOT NULL DEFAULT 0.00,
   `costo_ing_tarja` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `costo_ing_rampa` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `costo_ing_montacarga` decimal(10,2) NOT NULL DEFAULT 0.00,
   `costo_ing_almacenaje` decimal(10,2) NOT NULL DEFAULT 0.00,
   `costo_sal_balanza` decimal(10,2) NOT NULL DEFAULT 0.00,
   `costo_sal_zofra` decimal(10,2) NOT NULL DEFAULT 0.00,
@@ -204,7 +207,8 @@ CREATE TABLE IF NOT EXISTS `tb_facturas` (
   `monto_total_calculado` decimal(10,2) NOT NULL DEFAULT 0.00,
   `estado_sunat` varchar(50) NOT NULL DEFAULT 'Pendiente' COMMENT 'Pendiente, Enviado, Aceptado, Rechazado',
   `estado_sistema` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1: Activo, 0: Anulado',
-  `estado_factura` enum('CANCELADO','PENDIENTE','PAGADO','ADEUDADO') DEFAULT 'PENDIENTE',
+  `estado_factura` varchar(20) NOT NULL DEFAULT 'PENDIENTE',
+  `estado_manual` tinyint(1) DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -257,12 +261,40 @@ CREATE TABLE IF NOT EXISTS `tb_facturas_salida` (
   `costo_sal_carga` decimal(10,2) DEFAULT 0.00,
   `costo_sal_hora_extra` decimal(10,2) DEFAULT 0.00,
   `costo_sal_tramite` decimal(10,2) DEFAULT 0.00,
-  `subtotal` decimal(10,2) GENERATED ALWAYS AS (`costo_sal_balanza` + `costo_sal_zofra` + `costo_sal_formato` + `costo_sal_carga` + `costo_sal_hora_extra` + `costo_sal_tramite`) STORED,
+  `costo_sal_rampa` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `costo_sal_montacarga` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `subtotal` decimal(10,2) GENERATED ALWAYS AS (
+    COALESCE(`costo_sal_balanza`,0) +
+    COALESCE(`costo_sal_zofra`,0) +
+    COALESCE(`costo_sal_formato`,0) +
+    COALESCE(`costo_sal_carga`,0) +
+    COALESCE(`costo_sal_hora_extra`,0) +
+    COALESCE(`costo_sal_tramite`,0) +
+    `costo_sal_rampa` +
+    `costo_sal_montacarga`
+  ) STORED,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id_salida`) USING BTREE,
   KEY `idx_salida_factura` (`id_factura`) USING BTREE,
   CONSTRAINT `fk_salida_factura` FOREIGN KEY (`id_factura`) REFERENCES `tb_facturas` (`id_factura`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `tb_facturas_auditoria` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id_factura` bigint(20) unsigned NOT NULL,
+  `id_usuario` bigint(20) unsigned DEFAULT NULL,
+  `usuario` varchar(255) NOT NULL,
+  `tipo` varchar(255) NOT NULL,
+  `antes` json NOT NULL,
+  `despues` json NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `tb_facturas_auditoria_id_factura_index` (`id_factura`),
+  KEY `tb_facturas_auditoria_id_usuario_index` (`id_usuario`),
+  KEY `tb_facturas_auditoria_created_at_index` (`created_at`),
+  CONSTRAINT `fk_auditoria_factura` FOREIGN KEY (`id_factura`) REFERENCES `tb_facturas` (`id_factura`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_auditoria_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `tb_usuarios` (`id_usuario`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `tb_usuarios` (

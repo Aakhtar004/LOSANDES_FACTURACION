@@ -24,6 +24,7 @@ Homestead.yaml
 Thumbs.db
 
 /database/*.sqlite
+/database/backups/*.sql
 /storage/**
 !/storage/**/
 !/storage/**/.gitignore

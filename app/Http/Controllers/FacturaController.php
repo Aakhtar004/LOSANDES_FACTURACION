@@ -11,9 +11,10 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class FacturaController extends Controller
 {
+    public function __construct(private readonly \App\Services\FacturaService $service) {}
     public function index(Request $request)
     {
-        $query = Factura::with('cliente', 'usuario')
+        $query = Factura::with('cliente', 'usuario', 'pagos')
             ->where('tb_facturas.id_usuario_creador', Auth::id())
             ->where('tb_facturas.estado_sistema', 1);
 
@@ -28,6 +29,9 @@ class FacturaController extends Controller
             $sortBy = $request->get('sort_by', 'updated_at');
 
             switch ($sortBy) {
+                case 'todos':
+                    $query->where(fn ($q) => $q->where('nro_ingreso', 'like', "%{$searchTerm}%")->orWhere('mic_referencia', 'like', "%{$searchTerm}%")->orWhere('id_factura', $searchTerm)->orWhere('estado_factura', 'like', "%{$searchTerm}%")->orWhereHas('cliente', fn ($c) => $c->where('nombre_cliente', 'like', "%{$searchTerm}%")));
+                    break;
                 case 'cliente':
                     // Filtrar por ID de cliente seleccionado
                     $query->where('tb_facturas.id_cliente', $searchTerm);
@@ -53,7 +57,7 @@ class FacturaController extends Controller
 
         // Aplicar ordenamiento
         $sortBy = $request->get('sort_by', 'updated_at');
-        $sortOrder = $request->get('sort_order', 'desc');
+        $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
 
         switch ($sortBy) {
             case 'cliente':
@@ -82,7 +86,7 @@ class FacturaController extends Controller
                 break;
         }
 
-        $facturas = $query->paginate(10);
+        $facturas = $query->paginate(10)->withQueryString();
 
         return view('facturas.index', compact('facturas', 'clientes'));
     }
@@ -96,74 +100,15 @@ class FacturaController extends Controller
 
     public function store(StoreFacturaRequest $request)
     {
-        $factura = Factura::create($request->validated());
-
-        // Guardar almacenajes si existen
-        if ($request->has('almacenajes') && is_array($request->almacenajes)) {
-            foreach ($request->almacenajes as $almacenaje) {
-                if (isset($almacenaje['monto_original']) && $almacenaje['monto_original'] > 0) {
-                    $moneda     = $almacenaje['moneda'] ?? 'PEN';
-                    $tipoCambio = isset($almacenaje['tipo_cambio']) ? floatval($almacenaje['tipo_cambio']) : 1.0000;
-                    $factura->almacenajes()->create([
-                        'fecha_inicio'   => $almacenaje['fecha_inicio'],
-                        'fecha_fin'      => $almacenaje['fecha_fin'],
-                        'moneda'         => $moneda,
-                        'tipo_cambio'    => $tipoCambio,
-                        'monto_original' => floatval($almacenaje['monto_original']),
-                        'monto_base'     => floatval($almacenaje['monto_base']),
-                    ]);
-                }
-            }
-        }
-
-        // Guardar salidas múltiples si existen
-        if ($request->has('salidas') && is_array($request->salidas)) {
-            foreach ($request->salidas as $i => $salida) {
-                $factura->salidas()->create([
-                    'nro_salida'           => $salida['nro_salida']         ?? ($i + 1),
-                    'costo_sal_balanza'    => $salida['costo_sal_balanza']    ?? 0,
-                    'costo_sal_zofra'      => $salida['costo_sal_zofra']      ?? 0,
-                    'costo_sal_formato'    => $salida['costo_sal_formato']    ?? 0,
-                    'costo_sal_carga'      => $salida['costo_sal_carga']      ?? 0,
-                    'costo_sal_hora_extra' => $salida['costo_sal_hora_extra'] ?? 0,
-                    'costo_sal_tramite'    => $salida['costo_sal_tramite']    ?? 0,
-                ]);
-            }
-        }
-
-        // Guardar pagos adelantados si existen
-        if ($request->has('pagos') && is_array($request->pagos)) {
-            foreach ($request->pagos as $pago) {
-                $factura->pagos()->create([
-                    'monto'       => $pago['monto']       ?? 0,
-                    'fecha'       => $pago['fecha'],
-                    'moneda'      => $pago['moneda']      ?? 'PEN',
-                    'tipo_cambio' => $pago['tipo_cambio'] ?? 1.0000,
-                    'notas'       => $pago['notas']       ?? null,
-                ]);
-            }
-        }
-
-        $factura->load(['almacenajes', 'salidas', 'pagos']);
-        $factura->calcularTotal();
-
-        // Estado: usar el enviado por el usuario si existe; si no, auto-calcular
-        if ($request->filled('estado_factura')) {
-            $factura->estado_factura = $request->estado_factura;
-        } else {
-            $factura->calcularEstadoFactura();
-        }
-
-        $factura->save();
-
-        return redirect()->route('facturas.index')->with('success', 'Factura creada exitosamente.');
+        $factura = $this->service->guardar($request->validated());
+        return redirect()->route('facturas.show', $factura)->with('success', 'Factura creada exitosamente.')->with('draft_saved', 'new');
     }
 
     public function edit(Factura $factura)
     {
-        abort_if($factura->id_usuario_creador !== Auth::id(), 403, 'No tienes permiso para acceder a esta factura.');
+        abort_if((int) $factura->id_usuario_creador !== (int) Auth::id(), 403, 'No tienes permiso para acceder a esta factura.');
 
-        $clientes = Cliente::where('estado', 1)->get();
+        $clientes = Cliente::where('estado', 1)->orWhere('id_cliente', $factura->id_cliente)->get();
 
         $factura->load(['almacenajes', 'salidas', 'pagos']);
 
@@ -172,77 +117,15 @@ class FacturaController extends Controller
 
     public function update(StoreFacturaRequest $request, Factura $factura)
     {
-        abort_if($factura->id_usuario_creador !== Auth::id(), 403, 'No tienes permiso para actualizar esta factura.');
+        abort_if((int) $factura->id_usuario_creador !== (int) Auth::id(), 403, 'No tienes permiso para actualizar esta factura.');
 
-        $factura->update($request->validated());
-
-        // Reemplazar almacenajes
-        $factura->almacenajes()->delete();
-        if ($request->has('almacenajes') && is_array($request->almacenajes)) {
-            foreach ($request->almacenajes as $almacenaje) {
-                if (isset($almacenaje['monto_original']) && $almacenaje['monto_original'] > 0) {
-                    $moneda     = $almacenaje['moneda'] ?? 'PEN';
-                    $tipoCambio = isset($almacenaje['tipo_cambio']) ? floatval($almacenaje['tipo_cambio']) : 1.0000;
-                    $factura->almacenajes()->create([
-                        'fecha_inicio'   => $almacenaje['fecha_inicio'],
-                        'fecha_fin'      => $almacenaje['fecha_fin'],
-                        'moneda'         => $moneda,
-                        'tipo_cambio'    => $tipoCambio,
-                        'monto_original' => floatval($almacenaje['monto_original']),
-                        'monto_base'     => floatval($almacenaje['monto_base']),
-                    ]);
-                }
-            }
-        }
-
-        // Reemplazar salidas
-        $factura->salidas()->delete();
-        if ($request->has('salidas') && is_array($request->salidas)) {
-            foreach ($request->salidas as $i => $salida) {
-                $factura->salidas()->create([
-                    'nro_salida'           => $salida['nro_salida']         ?? ($i + 1),
-                    'costo_sal_balanza'    => $salida['costo_sal_balanza']    ?? 0,
-                    'costo_sal_zofra'      => $salida['costo_sal_zofra']      ?? 0,
-                    'costo_sal_formato'    => $salida['costo_sal_formato']    ?? 0,
-                    'costo_sal_carga'      => $salida['costo_sal_carga']      ?? 0,
-                    'costo_sal_hora_extra' => $salida['costo_sal_hora_extra'] ?? 0,
-                    'costo_sal_tramite'    => $salida['costo_sal_tramite']    ?? 0,
-                ]);
-            }
-        }
-
-        // Reemplazar pagos
-        $factura->pagos()->delete();
-        if ($request->has('pagos') && is_array($request->pagos)) {
-            foreach ($request->pagos as $pago) {
-                $factura->pagos()->create([
-                    'monto'       => $pago['monto']       ?? 0,
-                    'fecha'       => $pago['fecha'],
-                    'moneda'      => $pago['moneda']      ?? 'PEN',
-                    'tipo_cambio' => $pago['tipo_cambio'] ?? 1.0000,
-                    'notas'       => $pago['notas']       ?? null,
-                ]);
-            }
-        }
-
-        $factura->load(['almacenajes', 'salidas', 'pagos']);
-        $factura->calcularTotal();
-
-        // Estado: usar el enviado por el usuario si existe; si no, auto-calcular
-        if ($request->filled('estado_factura')) {
-            $factura->estado_factura = $request->estado_factura;
-        } else {
-            $factura->calcularEstadoFactura();
-        }
-
-        $factura->save();
-
-        return redirect()->route('facturas.index')->with('success', 'Factura actualizada correctamente.');
+        $factura = $this->service->guardar($request->validated(), $factura);
+        return redirect()->route('facturas.show', $factura)->with('success', 'Factura actualizada correctamente.')->with('draft_saved', (string)$factura->id_factura);
     }
 
     public function show(Factura $factura)
     {
-        abort_if($factura->id_usuario_creador !== Auth::id(), 403, 'No tienes permiso para ver esta factura.');
+        abort_if((int) $factura->id_usuario_creador !== (int) Auth::id(), 403, 'No tienes permiso para ver esta factura.');
 
         $factura->load(['almacenajes', 'salidas', 'pagos']);
 
@@ -251,16 +134,20 @@ class FacturaController extends Controller
 
     public function destroy(Factura $factura)
     {
-        abort_if($factura->id_usuario_creador !== Auth::id(), 403, 'No tienes permiso para eliminar esta factura.');
+        abort_if((int) $factura->id_usuario_creador !== (int) Auth::id(), 403, 'No tienes permiso para eliminar esta factura.');
 
-        $factura->delete(); // Soft Delete
+        \Illuminate\Support\Facades\DB::transaction(function () use ($factura) {
+            $antes = $this->service->snapshot($factura);
+            $factura->delete();
+            $this->service->registrar($factura, $antes, 'Eliminación');
+        });
 
         return redirect()->route('facturas.index')->with('success', 'Factura eliminada correctamente.');
     }
 
     public function streamPdf(Factura $factura)
     {
-        abort_if($factura->id_usuario_creador !== Auth::id(), 403, 'No tienes permiso para imprimir esta factura.');
+        abort_if((int) $factura->id_usuario_creador !== (int) Auth::id(), 403, 'No tienes permiso para imprimir esta factura.');
 
         $factura->load(['almacenajes', 'salidas', 'pagos']);
 
@@ -270,7 +157,7 @@ class FacturaController extends Controller
         $subtotalIngreso = $factura->costo_ing_balanza + $factura->costo_ing_zofra
                          + $factura->costo_ing_formato + $factura->costo_ing_descarga
                          + $factura->costo_ing_hora_extra + $factura->costo_ing_tramite
-                         + $factura->costo_ing_tarja;
+                         + $factura->costo_ing_tarja + $factura->costo_ing_rampa + $factura->costo_ing_montacarga;
 
         // Subtotal salida: nueva tabla o legacy
         if ($factura->salidas->count() > 0) {
@@ -294,13 +181,13 @@ class FacturaController extends Controller
             'incluirAlmacenajeEnTotal'=> $incluirAlmacenajeEnTotal
         ]);
 
-        $pdf->setPaper('letter', 'portrait');
+        $pdf->setPaper('A4', 'portrait');
 
         $nombreArchivo = $this->nombreArchivoSeguro('Factura-' . ($factura->nro_ingreso ?: $factura->id_factura));
         return $pdf->stream($nombreArchivo . '.pdf');
     }
 
-    public function generateMultiplePdf(Request $request)
+    public function generateMultiplePdf(\App\Http\Requests\FacturaLoteRequest $request)
     {
         $facturaIds = json_decode($request->input('factura_ids'), true);
         
@@ -312,14 +199,14 @@ class FacturaController extends Controller
         $facturasOrdenadas = [];
         foreach ($facturaIds as $id) {
             $factura = Factura::with(['cliente', 'almacenajes', 'salidas', 'pagos'])->find($id);
-            if ($factura && $factura->id_usuario_creador === Auth::id()) {
+            if ($factura && (int) $factura->id_usuario_creador === (int) Auth::id()) {
                 $monedaAlmacenaje       = $factura->almacenajes->first()->moneda ?? 'PEN';
                 $incluirAlmacenajeEnTotal = ($monedaAlmacenaje === 'PEN');
 
                 $subtotalIngreso = $factura->costo_ing_balanza + $factura->costo_ing_zofra
                                  + $factura->costo_ing_formato + $factura->costo_ing_descarga
                                  + $factura->costo_ing_hora_extra + $factura->costo_ing_tramite
-                                 + $factura->costo_ing_tarja;
+                                 + $factura->costo_ing_tarja + $factura->costo_ing_rampa + $factura->costo_ing_montacarga;
 
                 // Subtotal salida: nueva tabla o legacy
                 if ($factura->salidas->count() > 0) {
@@ -369,22 +256,25 @@ class FacturaController extends Controller
         return str_replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], '-', $texto);
     }
 
-    public function bulkUpdateEstado(Request $request)
+    public function bulkUpdateEstado(\App\Http\Requests\FacturaLoteRequest $request)
     {
-        $request->validate([
-            'factura_ids'    => 'required|json',
-            'estado_factura' => 'required|in:CANCELADO,PENDIENTE',
-        ]);
-
         $ids = json_decode($request->input('factura_ids'), true);
 
         if (empty($ids)) {
             return response()->json(['success' => false, 'message' => 'No se seleccionaron facturas.'], 422);
         }
 
-        $updated = Factura::whereIn('id_factura', $ids)
-            ->where('id_usuario_creador', Auth::id())
-            ->update(['estado_factura' => $request->estado_factura]);
+        $updated = \Illuminate\Support\Facades\DB::transaction(function () use ($ids, $request) {
+            $facturas = Factura::whereIn('id_factura', $ids)->where('id_usuario_creador', Auth::id())->lockForUpdate()->get();
+            foreach ($facturas as $factura) {
+                $antes = $this->service->snapshot($factura);
+                $factura->estado_factura = $request->estado_factura;
+                $factura->estado_manual = true;
+                $factura->save();
+                $this->service->registrar($factura, $antes, 'Estado masivo');
+            }
+            return $facturas->count();
+        });
 
         return response()->json([
             'success' => true,

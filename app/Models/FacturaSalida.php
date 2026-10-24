@@ -12,6 +12,8 @@ class FacturaSalida extends Model
     protected $fillable = [
         'id_factura',
         'nro_salida',
+        'costo_sal_rampa',
+        'costo_sal_montacarga',
         'costo_sal_balanza',
         'costo_sal_zofra',
         'costo_sal_formato',
@@ -21,6 +23,8 @@ class FacturaSalida extends Model
     ];
 
     protected $casts = [
+        'costo_sal_rampa' => 'decimal:2',
+        'costo_sal_montacarga' => 'decimal:2',
         'costo_sal_balanza'    => 'decimal:2',
         'costo_sal_zofra'      => 'decimal:2',
         'costo_sal_formato'    => 'decimal:2',
@@ -39,7 +43,9 @@ class FacturaSalida extends Model
              + (float) $this->costo_sal_formato
              + (float) $this->costo_sal_carga
              + (float) $this->costo_sal_hora_extra
-             + (float) $this->costo_sal_tramite;
+             + (float) $this->costo_sal_tramite
+             + (float) $this->costo_sal_rampa
+             + (float) $this->costo_sal_montacarga;
     }
 
     public function factura()

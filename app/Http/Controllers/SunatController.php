@@ -14,6 +14,7 @@ class SunatController extends Controller
     public function enviar($id)
     {
         $factura = Factura::with('cliente')->findOrFail($id);
+        abort_unless((int)$factura->id_usuario_creador === (int)auth()->id(), 403);
 
         // Directorios de trabajo
         $xmlDir = storage_path('app/xml');
