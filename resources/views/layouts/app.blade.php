@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#101c34">
-    <title>LOS ANDES · Facturación</title>
+    <meta name="theme-color" content="#082b3c">
+    <link rel="icon" type="image/png" href="{{ asset(config('branding.favicon')) }}">
+    <title>{{ config('branding.display_name') }} · {{ config('branding.system_name') }}</title>
     @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
 <body x-data="shell" :class="{dark:dark}">
@@ -36,6 +37,7 @@
                     <div><div class="crumb">{{ $screenCrumb }}</div><div class="top-title">{{ $screenTitle }}</div></div>
                 </div>
                 <div class="tools">
+                    <span class="corporate-tag">{{ mb_strtoupper(config('branding.institutional_name')) }}</span>
                     <form action="{{ route('facturas.index') }}" class="searchtop">
                         <x-icon name="search"/>
                         <input type="hidden" name="sort_by" value="todos">

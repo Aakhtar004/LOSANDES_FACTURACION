@@ -26,10 +26,12 @@ if ($factura && ! $salidas) {
 }
 $data['salidas'] = old('salidas', $salidas);
 $data['pagos'] = old('pagos', $factura?->pagos->map(fn ($p) => [
+    'id_pago' => $p->id_pago,
     'monto' => (float) $p->monto, 'fecha' => $p->fecha->format('Y-m-d'), 'moneda' => $p->moneda,
     'tipo_cambio' => (float) $p->tipo_cambio, 'notas' => $p->notas,
 ])->all() ?? []);
 $data['almacenajes'] = old('almacenajes', $factura?->almacenajes->map(fn ($a) => [
+    'id_almacenaje' => $a->id_almacenaje,
     'fecha_inicio' => $a->fecha_inicio->format('Y-m-d'), 'fecha_fin' => $a->fecha_fin->format('Y-m-d'),
     'monto_original' => (float) $a->monto_original, 'moneda' => $a->moneda, 'tipo_cambio' => (float) $a->tipo_cambio,
 ])->all() ?? []);
@@ -38,6 +40,7 @@ $data['version'] = $factura?->updated_at?->toISOString();
 
 <form id="factura-form" method="POST" action="{{ $factura ? route('facturas.update', $factura) : route('facturas.store') }}"
       x-data="facturaEditor(@js($data), @js(config('facturacion')), {{ $errors->any() ? 'true' : 'false' }})"
+      :class="{'context-visible': contextVisible}"
       @submit="submit($event)">
     @csrf
     @if($factura) @method('PUT') @endif
@@ -124,12 +127,12 @@ $data['version'] = $factura?->updated_at?->toISOString();
                             @foreach(config('facturacion.ingreso') as $key => $label)
                                 <div class="costrow">
                                     <label for="costo_ing_{{ $key }}">{{ $label }} @if(in_array($key, ['rampa','montacarga']))<span class="badge blue new-badge">NUEVO</span>@endif</label>
-                                    <x-amount-control id="costo_ing_{{ $key }}" name="costo_ing_{{ $key }}" type="number" min="0" step="0.01" max="99999999.99" inputmode="decimal" x-model.number="data.costo_ing_{{ $key }}"/>
+                                    <x-amount-control id="costo_ing_{{ $key }}" name="costo_ing_{{ $key }}" data-testid="invoice-cost-{{ $key }}" type="number" min="0" step="0.01" max="99999999.99" inputmode="decimal" x-model.number="data.costo_ing_{{ $key }}"/>
                                 </div>
                                 @error('costo_ing_'.$key)<p class="field-error">{{ $message }}</p>@enderror
                             @endforeach
                         </div>
-                        <div class="panel-total"><span>Subtotal costos de ingreso</span><strong x-text="money(ingreso)"></strong></div>
+                        <div class="panel-total"><span>Subtotal costos de ingreso</span><strong data-testid="invoice-total" x-text="money(total)"></strong></div>
                     </div>
 
                     <div>
@@ -141,11 +144,12 @@ $data['version'] = $factura?->updated_at?->toISOString();
                             <div class="price-panel" x-show="salidaActiva===i">
                                 <div class="panel-h"><b>Costos de salida <span x-text="s.nro_salida ? '· '+s.nro_salida : ''"></span></b><span class="badge good">{{ count(config('facturacion.salida')) }} conceptos</span></div>
                                 <div class="panel-content">
+                                    <input x-show="s.id_salida" type="hidden" :name="'salidas['+i+'][id_salida]'" x-model="s.id_salida">
                                     <div class="field"><label :for="'salida-'+i">Número de salida</label><input class="control" :id="'salida-'+i" :name="'salidas['+i+'][nro_salida]'" x-model="s.nro_salida" maxlength="50" placeholder="Ej. 2688/26"></div>
                                     @foreach(config('facturacion.salida') as $key => $label)
                                         <div class="costrow">
                                             <label>{{ $label }} @if(in_array($key, ['rampa','montacarga']))<span class="badge blue new-badge">NUEVO</span>@endif</label>
-                                            <x-amount-control type="number" min="0" step="0.01" max="99999999.99" inputmode="decimal" x-bind:name="'salidas['+i+'][costo_sal_{{ $key }}]'" x-model.number="s.costo_sal_{{ $key }}"/>
+                                            <x-amount-control data-testid="invoice-salida-{{ $key }}" type="number" min="0" step="0.01" max="99999999.99" inputmode="decimal" x-bind:name="'salidas['+i+'][costo_sal_{{ $key }}]'" x-model.number="s.costo_sal_{{ $key }}"/>
                                         </div>
                                     @endforeach
                                 </div>
@@ -169,11 +173,12 @@ $data['version'] = $factura?->updated_at?->toISOString();
                     <template x-for="(p,i) in data.pagos" :key="i">
                         <div x-show="pagoActivo===i">
                             <div class="grid3">
+                                <input x-show="p.id_pago" type="hidden" :name="'pagos['+i+'][id_pago]'" x-model="p.id_pago">
                                 <div class="field money-field"><label>Monto *</label><x-amount-control currency-expression="p.moneda === 'USD' ? 'US$' : 'S/'" type="number" min="0.01" max="99999999.99" step="0.01" x-bind:name="'pagos['+i+'][monto]'" x-model.number="p.monto" required/></div>
                                 <div class="field"><label>Fecha *</label><input class="control" type="date" :name="'pagos['+i+'][fecha]'" x-model="p.fecha" required></div>
                                 <div class="field"><label>Moneda</label><select class="control" :name="'pagos['+i+'][moneda]'" x-model="p.moneda"><option value="PEN">Soles (PEN)</option><option value="USD">Dólares (USD)</option></select></div>
-                                <div class="field" x-show="p.moneda==='USD'"><label>Tipo de cambio</label><input class="control input-amount" :name="'pagos['+i+'][tipo_cambio]'" type="number" min="0.0001" max="99999.9999" step="0.0001" x-model.number="p.tipo_cambio" :required="p.moneda==='USD'"></div>
-                                <input x-show="p.moneda==='PEN'" type="hidden" :name="'pagos['+i+'][tipo_cambio]'" value="1">
+                                <div class="field" x-show="p.moneda==='USD'"><label :for="'pago-tc-'+i">Tipo de cambio</label><input class="control input-amount" :id="'pago-tc-'+i" type="number" min="0.0001" max="99999.9999" step="0.0001" x-model.number="p.tipo_cambio" :required="p.moneda==='USD'"></div>
+                                <input type="hidden" :name="'pagos['+i+'][tipo_cambio]'" :value="p.moneda==='PEN' ? 1 : p.tipo_cambio">
                                 <div class="field payment-notes"><label>Referencia / notas</label><input class="control" :name="'pagos['+i+'][notas]'" maxlength="255" x-model="p.notas" placeholder="Banco, transferencia, comprobante..."></div>
                             </div>
                             <div class="row pago-actions"><span>Equivalente de este pago: <strong x-text="money(pagoPen(p))"></strong></span><button type="button" class="btn red sm" @click="removePago(i)"><x-icon name="trash"/> Eliminar pago</button></div>
@@ -197,6 +202,7 @@ $data['version'] = $factura?->updated_at?->toISOString();
                     <p class="minihelp storage-help" x-text="data.almacenaje_modo_compartido?'Modo compartido: el siguiente período empieza el mismo día que termina el anterior.':'Modo tradicional: el siguiente período comienza un día después del cierre anterior.'"></p>
                     <div class="periodgrid">
                         <template x-for="(a,i) in data.almacenajes" :key="i">
+                            <input x-show="a.id_almacenaje" type="hidden" :name="'almacenajes['+i+'][id_almacenaje]'" x-model="a.id_almacenaje">
                             <div class="period">
                                 <header><b x-text="'Período '+(i+1)"></b><div class="actions"><label class="row partial-check"><input type="checkbox" class="check" x-model="a.incluir"> Incluir</label><button type="button" class="btn red sm" @click="removePeriodo(i)" :aria-label="'Quitar período '+(i+1)"><x-icon name="trash"/></button></div></header>
                                 <small><span x-text="formatDate(a.fecha_inicio)"></span> → <span x-text="formatDate(a.fecha_fin)"></span> · <span x-text="periodDays(a)"></span> días</small>
@@ -212,7 +218,7 @@ $data['version'] = $factura?->updated_at?->toISOString();
 
             <section id="sec-notas" class="card">
                 <div class="card-h"><div><h2><span class="section-index">05</span>Notas y observaciones</h2><p>Información complementaria que acompaña la factura</p></div><span class="badge">Máx. 1000 caracteres</span></div>
-                <div class="card-b"><div class="field"><label for="nota">Observaciones / notas adicionales</label><textarea class="control" name="nota" id="nota" maxlength="1000" x-model="data.nota" placeholder="Observaciones sobre mercancía, proceso de ingreso o servicios..."></textarea>@error('nota')<p class="field-error">{{ $message }}</p>@enderror</div></div>
+                <div class="card-b"><div class="field"><label for="nota">Observaciones / notas adicionales</label><textarea class="control" name="nota" id="nota" maxlength="1000" x-model="data.nota" placeholder="Observaciones sobre mercancía, proceso de ingreso o servicios..."></textarea>@error('nota')<p class="field-error">{{ $message }}</p>@enderror</div><div class="field"><label for="motivo">Motivo del cambio (opcional)</label><input class="control" name="motivo" id="motivo" maxlength="500" placeholder="Explica el ajuste para facilitar la trazabilidad." value="{{ old('motivo') }}">@error('motivo')<p class="field-error">{{ $message }}</p>@enderror</div></div>
             </section>
             <div class="actions form-final-actions"><a class="btn" href="{{ route('facturas.index') }}">Cancelar</a><button class="btn primary" :disabled="busy"><x-icon name="check"/> <span x-text="busy?'Guardando...':@js($factura ? 'Guardar cambios' : 'Crear factura')"></span></button></div>
         </div>
@@ -228,9 +234,9 @@ $data['version'] = $factura?->updated_at?->toISOString();
                         <div class="summary-line paid-line"><span>Abonos recibidos</span><strong x-text="money(pagado)"></strong></div>
                     </div>
                     <div>
-                        <div class="summary-total"><small>TOTAL FACTURA</small><strong x-text="money(total)"></strong></div>
+                        <div class="summary-total"><small>TOTAL FACTURA</small><strong data-testid="invoice-total-summary" x-text="money(total)"></strong></div>
                         <div class="summary-line"><span>Saldo por cobrar</span><strong x-text="money(Math.max(0,saldo))"></strong></div>
-                        <div class="summary-line"><span>Estado sugerido</span><span class="badge warn" x-text="suggested"></span></div>
+                        <div class="summary-line"><span>Estado sugerido</span><span class="badge warn" data-testid="invoice-status" x-text="suggested"></span></div>
                         <div class="separator"></div>
                         <button class="btn primary" style="width:100%" :disabled="busy"><x-icon name="check"/> <span x-text="busy?'Guardando...':@js($factura ? 'Actualizar factura' : 'Guardar factura')"></span></button>
                         <p class="minihelp" role="status" x-text="draftMessage || 'Tus cambios pendientes se recuperan como borrador local.'"></p>

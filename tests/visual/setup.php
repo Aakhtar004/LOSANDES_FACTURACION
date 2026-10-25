@@ -38,6 +38,7 @@ DB::purge();
 
 DB::unprepared(file_get_contents(dirname(__DIR__).'/Fixtures/schema.sqlite.sql'));
 (require dirname(__DIR__, 2).'/database/migrations/2026_10_23_000001_add_costos_v03.php')->up();
+(require dirname(__DIR__, 2).'/database/migrations/2026_10_24_000002_ampliar_auditoria_detallada.php')->up();
 
 $admin = Usuario::create([
     'nombre' => 'Administrador visual',

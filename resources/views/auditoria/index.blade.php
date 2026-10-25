@@ -4,10 +4,10 @@ $selectedLabel = $selectedFactura ? '#'.$selectedFactura->id_factura.' · '.($se
 @endphp
 <x-app-layout>
     <div class="page-head"><div><h1>Auditoría de costos</h1><p class="subtitle">Quién, cuándo y qué se modificó en cada documento.</p></div><span class="badge blue">Solo lectura · Administrador</span></div>
-    <section class="card" x-data="auditFilter(@js($selectedLabel))" @keydown.escape.window="open=false">
+    <section class="card" data-testid="audit-page" x-data="auditFilter(@js($selectedLabel))" @keydown.escape.window="open=false">
         <form method="GET" x-ref="form" class="card-h audit-toolbar">
             <div><h2>Historial de modificaciones</h2><span class="muted audit-count">{{ $auditorias->total() }} cambio(s) encontrado(s)</span></div>
-            <div class="audit-filter">
+            <div class="audit-filter" data-testid="audit-filters">
                 <div class="field audit-query"><label for="audit-q">Buscar</label><input id="audit-q" class="control" name="q" value="{{ request('q') }}" placeholder="Ingreso, cliente o factura..."></div>
                 <label for="auditComboToggle" class="muted">Factura</label>
                 <div class="audit-combo" @click.outside="open=false">
@@ -25,17 +25,28 @@ $selectedLabel = $selectedFactura ? '#'.$selectedFactura->id_factura.' · '.($se
                         <div class="audit-hint">Escribe para filtrar · Enter para seleccionar · Esc para cerrar</div>
                     </div>
                 </div>
-                <button class="btn primary"><x-icon name="search"/> Filtrar</button><a class="btn sm" href="{{ route('auditoria.index') }}">Limpiar</a>
+                <select class="control" name="tipo" aria-label="Tipo de operación">
+                    <option value="">Todos los tipos</option>
+                    @foreach(['Creación','Actualización','Eliminación','Estado masivo'] as $tipo)<option value="{{ $tipo }}" @selected(request('tipo') === $tipo)>{{ $tipo }}</option>@endforeach
+                </select>
+                <input class="control" type="date" name="desde" aria-label="Desde" value="{{ request('desde') }}">
+                <input class="control" type="date" name="hasta" aria-label="Hasta" value="{{ request('hasta') }}">
+                <button class="btn primary" data-testid="audit-filter-submit"><x-icon name="search"/> Filtrar</button><a class="btn sm" href="{{ route('auditoria.index') }}">Limpiar</a>
             </div>
         </form>
         <div class="card-b">
             @forelse($auditorias as $audit)
-                <article class="audit-item"><div class="audit-rail"><div class="audit-dot"></div></div><div class="audit-content"><h3>Factura #{{ $audit->id_factura }} · {{ $audit->tipo }}</h3><p>{{ $audit->usuario }} · {{ $audit->created_at }}</p>
-                    @foreach(array_unique(array_merge(array_keys($audit->antes),array_keys($audit->despues))) as $campo)
-                        @if(($audit->antes[$campo] ?? null) != ($audit->despues[$campo] ?? null))
-                            <details><summary>{{ str_replace('_',' ',$campo) }}</summary><div class="audit-diff"><del><pre>{{ is_array($audit->antes[$campo] ?? null)?json_encode($audit->antes[$campo],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE):($audit->antes[$campo] ?? '—') }}</pre></del><ins><pre>{{ is_array($audit->despues[$campo] ?? null)?json_encode($audit->despues[$campo],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE):($audit->despues[$campo] ?? '—') }}</pre></ins></div></details>
-                        @endif
-                    @endforeach
+                <article class="audit-item" data-testid="audit-event"><div class="audit-rail"><div class="audit-dot"></div></div><div class="audit-content"><h3>Factura #{{ $audit->id_factura }} · {{ $audit->tipo }}</h3><p>{{ $audit->usuario }} · {{ $audit->created_at?->format('Y-m-d H:i:s') }}</p>
+                    @if($audit->motivo)<p class="muted">Motivo: {{ $audit->motivo }}</p>@endif
+                    @forelse($audit->detalles as $detalle)
+                        <details data-testid="audit-detail"><summary>{{ ucfirst($detalle->accion) }} · {{ str_replace('_',' ', $detalle->seccion) }} · {{ str_replace('_',' ', $detalle->campo) }}</summary><div class="audit-diff"><del><pre>{{ is_scalar($detalle->valor_anterior) ? ($detalle->valor_anterior ?? '—') : json_encode($detalle->valor_anterior, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE) }}</pre></del><ins><pre>{{ is_scalar($detalle->valor_nuevo) ? ($detalle->valor_nuevo ?? '—') : json_encode($detalle->valor_nuevo, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE) }}</pre></ins></div></details>
+                    @empty
+                        @foreach(array_unique(array_merge(array_keys($audit->antes ?? []),array_keys($audit->despues ?? []))) as $campo)
+                            @if(($audit->antes[$campo] ?? null) != ($audit->despues[$campo] ?? null))
+                                <details data-testid="audit-detail"><summary>{{ str_replace('_',' ',$campo) }}</summary><div class="audit-diff"><del><pre>{{ is_array($audit->antes[$campo] ?? null)?json_encode($audit->antes[$campo],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE):($audit->antes[$campo] ?? '—') }}</pre></del><ins><pre>{{ is_array($audit->despues[$campo] ?? null)?json_encode($audit->despues[$campo],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE):($audit->despues[$campo] ?? '—') }}</pre></div></details>
+                            @endif
+                        @endforeach
+                    @endforelse
                 </div></article>
             @empty<div class="empty">Sin cambios registrados. El historial detallado comienza al instalar esta versión.</div>@endforelse
             {{ $auditorias->links() }}

@@ -1,7 +1,7 @@
 <aside class="sidebar" :class="{open:menu}" @keydown.escape.window="menu=false">
     <a href="{{ route('dashboard') }}" class="brand">
-        <div class="mark">LA</div>
-        <div><b>LOS ANDES</b><small>DE AMÉRICA · FACTURACIÓN</small></div>
+        <span class="brand-emblem"><x-brand-logo/></span>
+        <span class="brand-copy"><b>{{ mb_strtoupper(config('branding.display_name')) }}</b><small>{{ mb_strtoupper(config('branding.institutional_name')) }}</small><em>{{ config('branding.system_name') }}</em></span>
     </a>
     <nav aria-label="Navegación principal">
         <div class="navgroup">Operaciones</div>
@@ -22,6 +22,6 @@
             <div class="avatar">{{ mb_strtoupper(mb_substr(auth()->user()->nombre, 0, 2)) }}</div>
             <div><strong style="color:#fff">{{ auth()->user()->nombre }}</strong><div>{{ auth()->user()->getRoleNames()->join(', ') ?: 'Operaciones' }}</div></div>
         </div>
-        <div>Operaciones · Tacna</div>
+        <div class="footer-location">{{ config('branding.location') }}</div>
     </div>
 </aside>

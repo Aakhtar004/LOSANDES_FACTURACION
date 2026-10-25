@@ -1,5 +1,7 @@
 # Implementación V03 de facturación
 
+> La capa visual corporativa posterior se documenta en `IMPLEMENTACION_V04.md`. V04 conserva la estructura y el comportamiento descritos aquí.
+
 ## 1. Resumen de cambios
 
 El front fue reescrito a partir de `LOSANDES_FACTURACION_DEMO_V03_STICKY.html`. Todas las pantallas usan el mismo layout responsive, componentes Blade reutilizables, estados vacíos, mensajes de validación, tema oscuro, navegación móvil y formularios accesibles. El editor de facturas administra ingreso, múltiples salidas, almacenajes y pagos con cálculo inmediato en el navegador, borradores locales y protección ante cambios sin guardar.
@@ -225,7 +227,41 @@ incremental conservó exactamente todos los conteos históricos y fue repetida
 por segunda vez sin duplicar estructuras. La comprobación de subtotales,
 conversiones de pagos y relaciones de auditoría no detectó discrepancias.
 
-La base original no fue modificada. El `.env` local presenta actualmente
-`losandes_v03_manual_20261024` como `DB_DATABASE`, discrepancia respecto de la
-documentación que esperaba `db_facturacion2`; no se alteró ese archivo y debe
-confirmarse manualmente antes de cualquier ventana de mantenimiento.
+La base original no fue modificada durante esta implementación. El `.env`
+local apunta actualmente a `db_facturacion2` en `localhost:3306`; no se
+modificó ese archivo.
+
+## 5. Ampliación V05: auditoría granular
+
+La migración incremental `database/migrations/2026_10_24_000002_ampliar_auditoria_detallada.php`
+agrega, solo si faltan, `motivo`, `ip_origen`, `agente_usuario` y
+`operacion_uuid` a `tb_facturas_auditoria`, y crea
+`tb_facturas_auditoria_detalle`. No se ejecutó contra una base operativa en
+esta etapa.
+
+`FacturaService` conserva los identificadores de salidas, almacenajes y pagos,
+sin borrar y recrear filas durante una edición. El snapshot incluye IDs,
+campos auditables y valores monetarios normalizados; el diff registra altas,
+cambios y bajas por sección, campo y registro. El evento y sus detalles se
+guardan dentro de la misma transacción. Los eventos históricos sin detalles
+continúan mostrándose mediante el fallback de snapshots.
+
+La consulta `/auditoria` continúa protegida por `auth` y `role:ROL_ADMIN`.
+Ahora valida y aplica búsqueda global, factura, usuario, tipo, sección, campo
+y rango de fechas. La vista muestra detalles legibles, motivo, identificadores
+`data-testid` para pruebas y controles responsive. El selector de facturas ya
+no limita silenciosamente el resultado a 100 registros.
+
+Validación realizada:
+
+- PHPUnit: **31 tests, 98 assertions, OK**, sobre SQLite `:memory:`.
+- PHP lint y `git diff --check`: OK.
+- `npm run build`: OK.
+- Navegador en `http://127.0.0.1:8000`: login con `naveed@admin.com` fue
+  correcto, pero `/auditoria` respondió 403 porque esa cuenta no tiene
+  `ROL_ADMIN`; por tanto no se declara validación E2E administrativa.
+- Playwright V05 automatizado todavía requiere instalar/configurar el runner
+  y una cuenta aislada con rol administrador; no se contabiliza como aprobado.
+
+La regla de motivo permanece opcional en el formulario para no cambiar
+retroactivamente las reglas operativas. El campo se captura cuando se informa.

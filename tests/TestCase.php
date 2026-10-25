@@ -12,6 +12,7 @@ abstract class TestCase extends BaseTestCase
         }
         DB::unprepared(file_get_contents(__DIR__.'/Fixtures/schema.sqlite.sql'));
         (require database_path('migrations/2026_10_23_000001_add_costos_v03.php'))->up();
+        (require database_path('migrations/2026_10_24_000002_ampliar_auditoria_detallada.php'))->up();
         config(['audit.console'=>false]);
     }
 }

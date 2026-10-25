@@ -92,6 +92,24 @@ Alpine.data('invoiceList', url => ({
     },
 }));
 
+Alpine.data('detailContext', () => ({
+    contextVisible: false,
+    init() {
+        this.$nextTick(() => {
+            if (!this.$refs.pageHead) return;
+            this.observer = new IntersectionObserver(([entry]) => {
+                this.contextVisible = !entry.isIntersecting;
+                document.body.classList.toggle('context-visible', this.contextVisible);
+            }, { rootMargin: '-76px 0px 0px 0px', threshold: 0 });
+            this.observer.observe(this.$refs.pageHead);
+        });
+    },
+    destroy() {
+        this.observer?.disconnect();
+        document.body.classList.remove('context-visible');
+    },
+}));
+
 Alpine.data('auditFilter', (initialLabel = 'Todas las facturas') => ({
     open: false,
     query: '',

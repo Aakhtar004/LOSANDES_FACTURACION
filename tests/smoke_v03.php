@@ -21,6 +21,7 @@ $app->make(Kernel::class)->bootstrap();
 
 DB::unprepared(file_get_contents(__DIR__.'/Fixtures/schema.sqlite.sql'));
 (require dirname(__DIR__).'/database/migrations/2026_10_23_000001_add_costos_v03.php')->up();
+(require dirname(__DIR__).'/database/migrations/2026_10_24_000002_ampliar_auditoria_detallada.php')->up();
 
 $user = Usuario::create([
     'nombre' => 'Prueba V03',

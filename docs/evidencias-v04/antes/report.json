@@ -1,0 +1,188 @@
+{
+  "label": "antes",
+  "base": "http://127.0.0.1:8012",
+  "pages": [
+    {
+      "scope": "desktop:login",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/login"
+    },
+    {
+      "scope": "desktop:dashboard",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/dashboard"
+    },
+    {
+      "scope": "desktop:facturas",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas"
+    },
+    {
+      "scope": "desktop:factura-crear",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/create"
+    },
+    {
+      "scope": "desktop:factura-editar",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/1/edit"
+    },
+    {
+      "scope": "desktop:factura-detalle",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/1"
+    },
+    {
+      "scope": "desktop:clientes",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes"
+    },
+    {
+      "scope": "desktop:cliente-crear",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes/create"
+    },
+    {
+      "scope": "desktop:cliente-editar",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes/1/edit"
+    },
+    {
+      "scope": "desktop:auditoria",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/auditoria"
+    },
+    {
+      "scope": "desktop:logs",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/logs"
+    },
+    {
+      "scope": "desktop:perfil",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/profile"
+    },
+    {
+      "scope": "tablet:login",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/login"
+    },
+    {
+      "scope": "tablet:dashboard",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/dashboard"
+    },
+    {
+      "scope": "tablet:facturas",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas"
+    },
+    {
+      "scope": "tablet:factura-crear",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/create"
+    },
+    {
+      "scope": "tablet:factura-editar",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/1/edit"
+    },
+    {
+      "scope": "tablet:factura-detalle",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/1"
+    },
+    {
+      "scope": "tablet:clientes",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes"
+    },
+    {
+      "scope": "tablet:cliente-crear",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes/create"
+    },
+    {
+      "scope": "tablet:cliente-editar",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes/1/edit"
+    },
+    {
+      "scope": "tablet:auditoria",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/auditoria"
+    },
+    {
+      "scope": "tablet:logs",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/logs"
+    },
+    {
+      "scope": "tablet:perfil",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/profile"
+    },
+    {
+      "scope": "mobile:login",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/login"
+    },
+    {
+      "scope": "mobile:dashboard",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/dashboard"
+    },
+    {
+      "scope": "mobile:facturas",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas"
+    },
+    {
+      "scope": "mobile:factura-crear",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/create"
+    },
+    {
+      "scope": "mobile:factura-editar",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/1/edit"
+    },
+    {
+      "scope": "mobile:factura-detalle",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/facturas/1"
+    },
+    {
+      "scope": "mobile:clientes",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes"
+    },
+    {
+      "scope": "mobile:cliente-crear",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes/create"
+    },
+    {
+      "scope": "mobile:cliente-editar",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/clientes/1/edit"
+    },
+    {
+      "scope": "mobile:auditoria",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/auditoria"
+    },
+    {
+      "scope": "mobile:logs",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/logs"
+    },
+    {
+      "scope": "mobile:perfil",
+      "status": 200,
+      "url": "http://127.0.0.1:8012/profile"
+    }
+  ],
+  "consoleErrors": [],
+  "failedRequests": []
+}

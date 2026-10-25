@@ -7,9 +7,32 @@ $subtotalSalida = $factura->salidas->isNotEmpty()
     : collect(config('facturacion.salida'))->keys()->sum(fn ($key) => (float) $factura->{'costo_sal_'.$key});
 @endphp
 <x-app-layout>
-    <div class="page-head">
+    <div x-data="detailContext">
+    <div class="page-head" x-ref="pageHead">
         <div><h1>Factura #{{ $factura->id_factura }}</h1><p class="subtitle">Ingreso {{ $factura->nro_ingreso ?: '—' }} · {{ $factura->cliente?->nombre_cliente }} · {{ $factura->fecha_emision }}</p></div>
         <div class="actions"><a class="btn" href="{{ route('facturas.index') }}"><x-icon name="back"/> Volver</a><a class="btn" target="_blank" rel="noopener" href="{{ route('facturas.pdf',$factura) }}"><x-icon name="file"/> Vista PDF</a><a class="btn primary" href="{{ route('facturas.edit',$factura) }}"><x-icon name="edit"/> Editar factura</a></div>
+    </div>
+
+    <div class="context-dock invoice-context" x-cloak x-show="contextVisible" x-transition.opacity data-testid="detail-context">
+        <div class="context-inner">
+            <div class="context-id">
+                <div class="context-icon"><x-icon name="file"/></div>
+                <div style="min-width:0">
+                    <strong>Factura #{{ $factura->id_factura }}</strong>
+                    <div class="context-meta">{{ $factura->cliente?->nombre_cliente }} · {{ $factura->nro_ingreso ?: 'Sin N° ingreso' }}</div>
+                </div>
+            </div>
+            <div class="context-metrics">
+                <span class="context-metric">Total <strong>S/ {{ number_format($factura->monto_total_calculado,2) }}</strong></span>
+                <span class="context-metric">Saldo <strong>S/ {{ number_format($saldo,2) }}</strong></span>
+                <span class="badge {{ $factura->estado_factura==='CANCELADO'?'good':'warn' }}">{{ $factura->estado_factura }}</span>
+            </div>
+            <div class="context-actions">
+                <a class="btn" href="{{ route('facturas.index') }}"><x-icon name="back"/> Volver</a>
+                <a class="btn" target="_blank" rel="noopener" href="{{ route('facturas.pdf',$factura) }}"><x-icon name="file"/> PDF</a>
+                <a class="btn primary" href="{{ route('facturas.edit',$factura) }}"><x-icon name="edit"/> Editar</a>
+            </div>
+        </div>
     </div>
 
     @php
@@ -49,4 +72,5 @@ $subtotalSalida = $factura->salidas->isNotEmpty()
 
     @if($factura->nota)<section class="card detail-notes"><div class="card-h"><h2>Notas</h2></div><div class="card-b">{{ $factura->nota }}</div></section>@endif
     <div class="actions detail-actions">@role('ROL_ADMIN')<a class="btn" href="{{ route('auditoria.index',['id_factura'=>$factura->id_factura]) }}"><x-icon name="clock"/> Auditoría de costos</a>@endrole<form method="POST" action="{{ route('sunat.enviar',$factura->id_factura) }}">@csrf<button class="btn">Procesar SUNAT (prueba)</button></form><form method="POST" action="{{ route('facturas.destroy',$factura) }}" data-confirm="¿Eliminar esta factura? Se conservará mediante eliminación lógica.">@csrf @method('DELETE')<button class="btn red"><x-icon name="trash"/> Eliminar factura</button></form></div>
+    </div>
 </x-app-layout>

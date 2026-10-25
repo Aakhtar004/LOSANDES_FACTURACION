@@ -78,6 +78,11 @@ class Factura extends Model implements Auditable
         return $this->hasMany(FacturaPago::class, 'id_factura', 'id_factura')->orderBy('fecha');
     }
 
+    public function auditorias()
+    {
+        return $this->hasMany(FacturaAuditoria::class, 'id_factura', 'id_factura');
+    }
+
     protected static function booted()
     {
         static::creating(function ($factura) {

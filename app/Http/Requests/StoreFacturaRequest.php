@@ -64,6 +64,7 @@ class StoreFacturaRequest extends FormRequest
 
             // Almacenajes por períodos de 30 días - array opcional
             'almacenajes' => 'nullable|array|list|max:150',
+            'almacenajes.*.id_almacenaje' => 'nullable|integer|min:1',
             'almacenajes.*.fecha_inicio' => 'required_with:almacenajes|date',
             'almacenajes.*.fecha_fin' => 'required_with:almacenajes|date|after_or_equal:almacenajes.*.fecha_inicio',
             'almacenajes.*.monto_original' => 'required_with:almacenajes|numeric|min:0|max:99999999.99',
@@ -72,6 +73,7 @@ class StoreFacturaRequest extends FormRequest
 
             // Salidas múltiples - array opcional
             'salidas' => 'nullable|array|list|max:150',
+            'salidas.*.id_salida'          => 'nullable|integer|min:1',
             'salidas.*.costo_sal_rampa' => 'nullable|numeric|min:0|max:99999999.99',
             'salidas.*.costo_sal_montacarga' => 'nullable|numeric|min:0|max:99999999.99',
             'salidas.*.nro_salida'         => 'nullable|string|max:50',
@@ -87,11 +89,13 @@ class StoreFacturaRequest extends FormRequest
 
             // Pagos adelantados - array opcional
             'pagos'                 => 'nullable|array|list|max:150',
+            'pagos.*.id_pago'       => 'nullable|integer|min:1',
             'pagos.*.monto'         => 'required_with:pagos|numeric|min:0.01|max:99999999.99',
             'pagos.*.fecha'         => 'required_with:pagos|date',
             'pagos.*.moneda'        => 'required_with:pagos|in:PEN,USD',
             'pagos.*.tipo_cambio'   => 'required_with:pagos|numeric|min:0.0001|max:99999.9999',
             'pagos.*.notas'         => 'nullable|string|max:255',
+            'motivo'               => 'nullable|string|max:500',
         ];
     }
 

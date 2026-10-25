@@ -31,7 +31,7 @@ export default (initial, costs, hasErrors=false) => ({
         this.$watch('data',()=>{this.dirty=true;clearTimeout(this.timer);this.timer=setTimeout(()=>this.saveDraft(),400);});
         this.$nextTick(()=>{
             if(!this.$refs.pageHead)return;
-            this.contextObserver=new IntersectionObserver(([entry])=>{this.contextVisible=!entry.isIntersecting;},{rootMargin:'-76px 0px 0px 0px',threshold:0});
+            this.contextObserver=new IntersectionObserver(([entry])=>{this.contextVisible=!entry.isIntersecting;document.body.classList.toggle('context-visible',this.contextVisible);},{rootMargin:'-76px 0px 0px 0px',threshold:0});
             this.contextObserver.observe(this.$refs.pageHead);
         });
         this.unload=e=>{if(this.dirty&&!this.busy){e.preventDefault();e.returnValue='';}};
@@ -39,7 +39,7 @@ export default (initial, costs, hasErrors=false) => ({
         this.invalid=e=>{if(e.target.name?.startsWith('salidas['))this.salidaActiva=Number(e.target.name.match(/\[(\d+)\]/)[1]);if(e.target.name?.startsWith('pagos['))this.pagoActivo=Number(e.target.name.match(/\[(\d+)\]/)[1]);this.message='Revisa los campos obligatorios e importes antes de guardar.';};
         this.$el.addEventListener('invalid',this.invalid,true);
     },
-    destroy(){clearTimeout(this.timer);this.contextObserver?.disconnect();window.removeEventListener('beforeunload',this.unload);this.$el.removeEventListener('invalid',this.invalid,true);},
+    destroy(){clearTimeout(this.timer);this.contextObserver?.disconnect();document.body.classList.remove('context-visible');window.removeEventListener('beforeunload',this.unload);this.$el.removeEventListener('invalid',this.invalid,true);},
     hydrate(){
         this.data.salidas ||= []; this.data.pagos ||= []; this.data.almacenajes ||= [];
         this.data.almacenajes=this.data.almacenajes.map(a=>({...a,incluir:a.incluir!==false}));

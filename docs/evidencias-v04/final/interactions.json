@@ -1,0 +1,96 @@
+{
+  "checks": [
+    {
+      "name": "Dashboard corporativo visible",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Modo oscuro operativo",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Resumen financiero reactivo",
+      "passed": true,
+      "detail": "S/ 905.50"
+    },
+    {
+      "name": "Alta dinámica de salida",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Alta dinámica de pago",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Tipo de cambio se envía una sola vez",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Sticky sin superposición",
+      "passed": true,
+      "detail": "{\"dock\":{\"x\":244,\"y\":76,\"width\":1196,\"height\":57},\"summary\":{\"x\":1114,\"y\":151,\"width\":294,\"height\":730.25}}"
+    },
+    {
+      "name": "Contexto de detalle oculto al inicio",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Contexto de detalle anclado bajo el encabezado",
+      "passed": true,
+      "detail": "{\"x\":244,\"y\":76,\"width\":1196,\"height\":57}"
+    },
+    {
+      "name": "Contexto conserva la identificación de la factura",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Contexto conserva las acciones principales",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Selector de auditoría filtrable",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Menú móvil operativo",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Barra contextual móvil anclada sin desborde",
+      "passed": true,
+      "detail": "{\"x\":0,\"y\":789,\"width\":390,\"height\":55}"
+    },
+    {
+      "name": "Contexto de detalle móvil oculto al inicio",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "Contexto de detalle móvil anclado al borde inferior",
+      "passed": true,
+      "detail": "{\"x\":0,\"y\":789,\"width\":390,\"height\":55}"
+    },
+    {
+      "name": "Sin errores de consola",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "name": "Sin peticiones fallidas",
+      "passed": true,
+      "detail": "[]"
+    }
+  ],
+  "consoleErrors": [],
+  "failedRequests": []
+}

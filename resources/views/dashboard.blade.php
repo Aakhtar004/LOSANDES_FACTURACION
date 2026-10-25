@@ -1,4 +1,12 @@
 <x-app-layout>
+    <section class="corporate-hero">
+        <div class="corporate-hero-content">
+            <span class="hero-eyebrow">LOS ANDES DE AMÉRICA E.I.R.L.</span>
+            <h2>Operación logística, en una sola vista.</h2>
+            <p>{{ config('branding.institutional_name') }} · Control de facturación interna</p>
+            <div class="hero-tags"><span>Ingreso y salida</span><span>Almacenaje</span><span>Pagos y saldos</span><span>Auditoría</span></div>
+        </div>
+    </section>
     <div class="page-head">
         <div><h1>Panel de control</h1><p class="subtitle">Resumen de los movimientos y costos logísticos</p></div>
         <div class="actions"><a class="btn primary" href="{{ route('facturas.create') }}"><x-icon name="plus"/> Nueva factura</a><a class="btn" href="{{ route('clientes.create') }}"><x-icon name="users"/> Nuevo cliente</a></div>

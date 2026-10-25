@@ -128,6 +128,44 @@ class FacturaV03Test extends TestCase
         $this->assertSame('Cambio concurrente', $factura->fresh()->nota);
     }
 
+    public function test_update_reconciles_children_by_id_and_persists_field_details(): void
+    {
+        $user = Usuario::factory()->create();
+        $cliente = Cliente::factory()->create();
+        $this->actingAs($user)->post(route('facturas.store'), $this->invoicePayload($cliente));
+        $factura = Factura::with(['salidas', 'pagos', 'almacenajes'])->firstOrFail();
+        $salida = $factura->salidas->first();
+        $pago = $factura->pagos->first();
+        $almacenaje = $factura->almacenajes->first();
+
+        $payload = $this->invoicePayload($cliente);
+        $payload['salidas'] = [[
+            'id_salida' => $salida->id_salida,
+            'nro_salida' => $salida->nro_salida,
+            'costo_sal_rampa' => 99,
+        ]];
+        $payload['pagos'][0]['id_pago'] = $pago->id_pago;
+        $payload['almacenajes'][0]['id_almacenaje'] = $almacenaje->id_almacenaje;
+        $payload['_version'] = $factura->updated_at->toISOString();
+
+        $this->actingAs($user)->put(route('facturas.update', $factura), $payload)->assertRedirect();
+
+        $factura->refresh();
+        $evento = $factura->auditorias()->latest('id')->first();
+        $this->assertSame($salida->id_salida, $factura->salidas()->first()->id_salida);
+        $this->assertSame($pago->id_pago, $factura->pagos()->first()->id_pago);
+        $this->assertSame($almacenaje->id_almacenaje, $factura->almacenajes()->first()->id_almacenaje);
+        $this->assertNotNull($evento);
+        $this->assertDatabaseHas('tb_facturas_auditoria_detalle', [
+            'id_auditoria' => $evento->id,
+            'seccion' => 'salida',
+            'campo' => 'rampa',
+            'registro_clave' => 'id_salida:' . $salida->id_salida,
+            'accion' => 'cambio',
+            'diferencia_monto' => '89.00',
+        ]);
+    }
+
     private function invoicePayload(Cliente $cliente): array
     {
         return [
