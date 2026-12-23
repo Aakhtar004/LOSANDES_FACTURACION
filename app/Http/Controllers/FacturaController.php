@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EstadoFactura;
+use App\Http\Requests\FacturaIndexRequest;
 use App\Http\Requests\StoreFacturaRequest;
 use App\Models\Cliente;
 use App\Models\Factura;
@@ -12,8 +14,16 @@ use Barryvdh\DomPDF\Facade\Pdf;
 class FacturaController extends Controller
 {
     public function __construct(private readonly \App\Services\FacturaService $service) {}
-    public function index(Request $request)
+    public function index(FacturaIndexRequest $request)
     {
+        $validated = $request->validated();
+        $sortBy = $validated['sort_by'] ?? 'todos';
+        $sortOrder = ($validated['sort_order'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+        $searchTerm = isset($validated['search_term']) ? trim((string) $validated['search_term']) : '';
+        $clienteQuery = isset($validated['cliente_query']) ? trim((string) $validated['cliente_query']) : '';
+        $desde = $validated['fecha_desde'] ?? null;
+        $hasta = $validated['fecha_hasta'] ?? null;
+
         $query = Factura::with('cliente', 'usuario', 'pagos')
             ->where('tb_facturas.id_usuario_creador', Auth::id())
             ->where('tb_facturas.estado_sistema', 1);
@@ -21,44 +31,87 @@ class FacturaController extends Controller
         // Obtener clientes activos para el selector
         $clientes = Cliente::where('estado', 1)
             ->orderBy('nombre_cliente')
-            ->get(['id_cliente', 'nombre_cliente']);
+            ->get(['id_cliente', 'nombre_cliente', 'ruc_cliente']);
 
         // Aplicar filtros de búsqueda según el tipo seleccionado
-        if ($request->filled('search_term') && $request->get('sort_by') !== 'updated_at') {
-            $searchTerm = $request->get('search_term');
-            $sortBy = $request->get('sort_by', 'updated_at');
+        switch ($sortBy) {
+            case 'todos':
+                if ($searchTerm !== '') {
+                    $like = $this->likePattern($searchTerm);
+                    $query->where(function ($q) use ($like, $searchTerm) {
+                        $q->whereRaw("tb_facturas.nro_ingreso LIKE ? ESCAPE '!'", [$like])
+                            ->orWhereRaw("tb_facturas.mic_referencia LIKE ? ESCAPE '!'", [$like])
+                            ->orWhereRaw("tb_facturas.estado_factura LIKE ? ESCAPE '!'", [$like])
+                            ->orWhereHas('cliente', fn ($c) => $c
+                                ->whereRaw("nombre_cliente LIKE ? ESCAPE '!'", [$like])
+                                ->orWhereRaw("ruc_cliente LIKE ? ESCAPE '!'", [$like]));
+                        if (ctype_digit($searchTerm)) {
+                            $q->orWhere('tb_facturas.id_factura', (int) $searchTerm);
+                        }
+                    });
+                }
+                break;
 
-            switch ($sortBy) {
-                case 'todos':
-                    $query->where(fn ($q) => $q->where('nro_ingreso', 'like', "%{$searchTerm}%")->orWhere('mic_referencia', 'like', "%{$searchTerm}%")->orWhere('id_factura', $searchTerm)->orWhere('estado_factura', 'like', "%{$searchTerm}%")->orWhereHas('cliente', fn ($c) => $c->where('nombre_cliente', 'like', "%{$searchTerm}%")));
-                    break;
-                case 'cliente':
-                    // Filtrar por ID de cliente seleccionado
-                    $query->where('tb_facturas.id_cliente', $searchTerm);
-                    break;
-                case 'nro_ingreso':
-                    $query->where('tb_facturas.nro_ingreso', 'LIKE', "%{$searchTerm}%");
-                    break;
-                case 'mic_referencia':
-                    $query->where('tb_facturas.mic_referencia', 'LIKE', "%{$searchTerm}%");
-                    break;
-                case 'estado_factura':
+            case 'cliente':
+                if ($searchTerm !== '') {
+                    $query->where('tb_facturas.id_cliente', (int) $searchTerm);
+                } elseif ($clienteQuery !== '') {
+                    $like = $this->likePattern($clienteQuery);
+                    $query->whereHas('cliente', fn ($c) => $c
+                        ->whereRaw("nombre_cliente LIKE ? ESCAPE '!'", [$like])
+                        ->orWhereRaw("ruc_cliente LIKE ? ESCAPE '!'", [$like]));
+                }
+                break;
+
+            case 'nro_ingreso':
+                if ($searchTerm !== '') {
+                    $query->whereRaw("tb_facturas.nro_ingreso LIKE ? ESCAPE '!'", [$this->likePattern($searchTerm)]);
+                }
+                break;
+
+            case 'mic_referencia':
+                if ($searchTerm !== '') {
+                    $query->whereRaw("tb_facturas.mic_referencia LIKE ? ESCAPE '!'", [$this->likePattern($searchTerm)]);
+                }
+                break;
+
+            case 'estado_factura':
+                if ($searchTerm !== '') {
                     $query->where('tb_facturas.estado_factura', $searchTerm);
-                    break;
-                case 'fecha_emision':
-                case 'created_at':
-                    // Buscar por fecha exacta (el input type="date" ya envía formato Y-m-d)
-                    if ($searchTerm) {
-                        $query->whereDate($sortBy, $searchTerm);
+                }
+                break;
+
+            case 'fecha_emision':
+            case 'created_at':
+                if ($desde && $hasta) {
+                    if ($sortBy === 'fecha_emision') {
+                        $query->whereBetween('tb_facturas.fecha_emision', [$desde, $hasta]);
+                    } else {
+                        $query->whereBetween('tb_facturas.created_at', ["{$desde} 00:00:00", "{$hasta} 23:59:59"]);
                     }
-                    break;
-            }
+                } elseif ($desde) {
+                    if ($sortBy === 'fecha_emision') {
+                        $query->whereDate('tb_facturas.fecha_emision', '>=', $desde);
+                    } else {
+                        $query->where('tb_facturas.created_at', '>=', "{$desde} 00:00:00");
+                    }
+                } elseif ($hasta) {
+                    if ($sortBy === 'fecha_emision') {
+                        $query->whereDate('tb_facturas.fecha_emision', '<=', $hasta);
+                    } else {
+                        $query->where('tb_facturas.created_at', '<=', "{$hasta} 23:59:59");
+                    }
+                } elseif ($searchTerm !== '') {
+                    $query->whereDate("tb_facturas.{$sortBy}", $searchTerm);
+                }
+                break;
+
+            case 'updated_at':
+                // Solo ordenamiento por última actualización
+                break;
         }
 
         // Aplicar ordenamiento
-        $sortBy = $request->get('sort_by', 'updated_at');
-        $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
-
         switch ($sortBy) {
             case 'cliente':
                 $query->join('tb_clientes', 'tb_facturas.id_cliente', '=', 'tb_clientes.id_cliente')
@@ -75,20 +128,28 @@ class FacturaController extends Controller
                 $query->orderBy('tb_facturas.estado_factura', $sortOrder);
                 break;
             case 'created_at':
-                $query->orderBy('created_at', $sortOrder);
+                $query->orderBy('tb_facturas.created_at', $sortOrder);
                 break;
             case 'fecha_emision':
-                $query->orderBy('fecha_emision', $sortOrder);
+                $query->orderBy('tb_facturas.fecha_emision', $sortOrder);
                 break;
             case 'updated_at':
             default:
-                $query->orderBy('updated_at', $sortOrder);
+                $query->orderBy('tb_facturas.updated_at', $sortOrder);
                 break;
         }
 
         $facturas = $query->paginate(10)->withQueryString();
+        $estados = EstadoFactura::cases();
 
-        return view('facturas.index', compact('facturas', 'clientes'));
+        return view('facturas.index', compact('facturas', 'clientes', 'estados'));
+    }
+
+    private function likePattern(string $value): string
+    {
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($value));
+
+        return "%{$escaped}%";
     }
 
     public function create()

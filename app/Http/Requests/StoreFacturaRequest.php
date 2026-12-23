@@ -85,7 +85,7 @@ class StoreFacturaRequest extends FormRequest
             'salidas.*.costo_sal_tramite'    => 'nullable|numeric|min:0|max:99999999.99',
 
             // Estado de factura (manual override)
-            'estado_factura' => 'nullable|in:PENDIENTE,PAGADO,ADEUDADO,CANCELADO',
+            'estado_factura' => ['nullable', \Illuminate\Validation\Rule::in(\App\Enums\EstadoFactura::values())],
 
             // Pagos adelantados - array opcional
             'pagos'                 => 'nullable|array|list|max:150',

@@ -124,6 +124,135 @@ Alpine.data('auditFilter', (initialLabel = 'Todas las facturas') => ({
     },
 }));
 
+Alpine.data('invoiceFilter', (config = {}) => ({
+    sortBy: config.sortBy || 'todos',
+    searchTerm: config.searchTerm || '',
+    fechaDesde: config.fechaDesde || '',
+    fechaHasta: config.fechaHasta || '',
+    clientes: config.clientes || [],
+    clienteId: config.clienteId || '',
+    clienteQuery: config.clienteQuery || '',
+    debouncedQuery: config.clienteQuery || '',
+    clienteOpen: false,
+    activeIndex: -1,
+    _timer: null,
+    destroy() {
+        clearTimeout(this._timer);
+    },
+    get isTextMode() {
+        return ['todos', 'nro_ingreso', 'mic_referencia'].includes(this.sortBy);
+    },
+    get isClienteMode() {
+        return this.sortBy === 'cliente';
+    },
+    get isDateMode() {
+        return ['fecha_emision', 'created_at'].includes(this.sortBy);
+    },
+    get isEstadoMode() {
+        return this.sortBy === 'estado_factura';
+    },
+    get textPlaceholder() {
+        return {
+            todos: 'Factura, cliente, ingreso o MIC...',
+            nro_ingreso: 'Ej. ING-2026-001',
+            mic_referencia: 'Ej. MIC-12345',
+        }[this.sortBy] || 'Buscar...';
+    },
+    get textLabel() {
+        return {
+            todos: 'Buscar',
+            nro_ingreso: 'Nro. de ingreso',
+            mic_referencia: 'MIC / DTA',
+        }[this.sortBy] || 'Buscar';
+    },
+    get filteredClientes() {
+        const q = (this.debouncedQuery || '').toLocaleLowerCase('es-PE').trim();
+        if (!q) return this.clientes;
+        return this.clientes.filter(c =>
+            (c.nombre_cliente || '').toLocaleLowerCase('es-PE').includes(q)
+            || (c.ruc_cliente || '').toLocaleLowerCase('es-PE').includes(q)
+        );
+    },
+    get activeDescendant() {
+        if (!this.clienteOpen || this.activeIndex < 0) return null;
+        const item = this.filteredClientes[this.activeIndex];
+        return item ? 'cliente-opt-' + item.id_cliente : null;
+    },
+    onSortByChange() {
+        clearTimeout(this._timer);
+        this.searchTerm = '';
+        this.fechaDesde = '';
+        this.fechaHasta = '';
+        this.clienteId = '';
+        this.clienteQuery = '';
+        this.debouncedQuery = '';
+        this.clienteOpen = false;
+        this.activeIndex = -1;
+    },
+    onClienteInput() {
+        this.clienteId = '';
+        this.clienteOpen = true;
+        this.activeIndex = 0;
+        clearTimeout(this._timer);
+        this._timer = setTimeout(() => {
+            this.debouncedQuery = this.clienteQuery;
+            this.activeIndex = this.filteredClientes.length ? 0 : -1;
+        }, 250);
+    },
+    openClienteMenu() {
+        clearTimeout(this._timer);
+        this.debouncedQuery = this.clienteQuery;
+        this.clienteOpen = true;
+        this.activeIndex = this.filteredClientes.length ? 0 : -1;
+    },
+    closeClienteMenu() {
+        this.clienteOpen = false;
+        this.activeIndex = -1;
+    },
+    selectCliente(cliente) {
+        clearTimeout(this._timer);
+        this.clienteId = String(cliente.id_cliente);
+        this.clienteQuery = cliente.nombre_cliente;
+        this.debouncedQuery = cliente.nombre_cliente;
+        this.closeClienteMenu();
+    },
+    clearCliente() {
+        clearTimeout(this._timer);
+        this.clienteId = '';
+        this.clienteQuery = '';
+        this.debouncedQuery = '';
+        this.clienteOpen = true;
+        this.activeIndex = this.filteredClientes.length ? 0 : -1;
+        this.$nextTick(() => this.$refs.clienteInput?.focus());
+    },
+    moveActive(delta) {
+        if (!this.clienteOpen) {
+            this.openClienteMenu();
+            return;
+        }
+        const total = this.filteredClientes.length;
+        if (!total) {
+            this.activeIndex = -1;
+            return;
+        }
+        this.activeIndex = this.activeIndex < 0
+            ? (delta > 0 ? 0 : total - 1)
+            : Math.max(0, Math.min(total - 1, this.activeIndex + delta));
+        const item = this.filteredClientes[this.activeIndex];
+        if (item) {
+            this.$nextTick(() => {
+                document.getElementById('cliente-opt-' + item.id_cliente)?.scrollIntoView({ block: 'nearest' });
+            });
+        }
+    },
+    onClienteEnter(event) {
+        if (this.clienteOpen && this.activeIndex >= 0 && this.filteredClientes[this.activeIndex]) {
+            event.preventDefault();
+            this.selectCliente(this.filteredClientes[this.activeIndex]);
+        }
+    },
+}));
+
 document.addEventListener('submit', event => {
     const message = event.target.dataset.confirm;
     if (message && !confirm(message)) event.preventDefault();
