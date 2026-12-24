@@ -176,13 +176,13 @@ $clientesList = $clientes->map(fn ($c) => [
                         <div class="panel-content">
                             @foreach(config('facturacion.ingreso') as $key => $label)
                                 <div class="costrow">
-                                    <label for="costo_ing_{{ $key }}">{{ $label }} @if(in_array($key, ['rampa','montacarga']))<span class="badge blue new-badge">NUEVO</span>@endif</label>
+                                    <label for="costo_ing_{{ $key }}">{{ $label }} @if(in_array($key, ['rampa','montacarga']))@endif</label>
                                     <x-amount-control id="costo_ing_{{ $key }}" name="costo_ing_{{ $key }}" data-testid="invoice-cost-{{ $key }}" type="number" min="0" step="0.01" max="99999999.99" inputmode="decimal" x-model.number="data.costo_ing_{{ $key }}"/>
                                 </div>
                                 @error('costo_ing_'.$key)<p class="field-error">{{ $message }}</p>@enderror
                             @endforeach
                         </div>
-                        <div class="panel-total"><span>Subtotal costos de ingreso</span><strong data-testid="invoice-total" x-text="money(total)"></strong></div>
+                        <div class="panel-total"><span>Subtotal costos de ingreso</span><strong data-testid="invoice-total" x-text="money(ingreso)"></strong></div>
                     </div>
 
                     <div>
@@ -252,8 +252,8 @@ $clientesList = $clientes->map(fn ($c) => [
                     <p class="minihelp storage-help" x-text="data.almacenaje_modo_compartido?'Modo compartido: el siguiente período empieza el mismo día que termina el anterior.':'Modo tradicional: el siguiente período comienza un día después del cierre anterior.'"></p>
                     <div class="periodgrid">
                         <template x-for="(a,i) in data.almacenajes" :key="i">
-                            <input x-show="a.id_almacenaje" type="hidden" :name="'almacenajes['+i+'][id_almacenaje]'" x-model="a.id_almacenaje">
                             <div class="period">
+                                <input x-show="a.id_almacenaje" type="hidden" :name="'almacenajes['+i+'][id_almacenaje]'" x-model="a.id_almacenaje">
                                 <header><b x-text="'Período '+(i+1)"></b><div class="actions"><label class="row partial-check"><input type="checkbox" class="check" x-model="a.incluir"> Incluir</label><button type="button" class="btn red sm" @click="removePeriodo(i)" :aria-label="'Quitar período '+(i+1)"><x-icon name="trash"/></button></div></header>
                                 <small><span x-text="formatDate(a.fecha_inicio)"></span> → <span x-text="formatDate(a.fecha_fin)"></span> · <span x-text="periodDays(a)"></span> días</small>
                                 <div class="field money-field"><label x-text="'Monto del período ('+a.moneda+')'"></label><x-amount-control currency-expression="a.moneda === 'USD' ? 'US$' : 'S/'" type="number" min="0" max="99999999.99" step="0.01" x-model.number="a.monto_original" ::disabled="!a.incluir"/></div>

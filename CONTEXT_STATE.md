@@ -263,3 +263,23 @@ Toda implementación futura exige revisar primero la memoria y compararla con el
 - Corrección posterior: la vista de detalle de factura incorpora su propia barra contextual al desplazarse. En escritorio queda debajo del encabezado con identificación, total, saldo, estado y acciones; en móvil queda anclada al borde inferior. Se verificó con scroll real y capturas específicas.
 - Evidencias finales: `docs/evidencias-v04/final/`, `docs/evidencias-v04/pdf/` y `output/pdf/`. Detalle técnico: `IMPLEMENTACION_V04.md`.
 - No se realizó commit ni push.
+
+
+## Actualización incremental - Suite integral E2E Playwright (24/12/2026)
+
+- **Estado inicial:** commit local `8038545` (rama `main`); `@playwright/test` no estaba instalado (solo `playwright-core` en scripts visuales).
+- **Infraestructura creada:** `playwright.config.ts`, `tests/e2e/setup/` (`bootstrap-db.php` con guarda de seguridad estricta para `losandes_e2e_test`, `serve.php`, `router.php`, `global-setup.ts`), `tests/e2e/pages/` (9 Page Objects), `tests/e2e/helpers/` (`seed.ts`, `pdf.ts`), 14 archivos spec en `tests/e2e/`, scripts `test:e2e*` en `package.json`, `.gitignore` actualizado y `tests/e2e/README.md`.
+- **Aislamiento:** ejecutado contra MariaDB `10.4.32` aislado (`losandes_e2e_test`) en `http://127.0.0.1:8015`. No se modificó `.env`, `db_facturacion2`, `db_facturacion`, `database/backups/*` ni se realizaron commits/pushes.
+- **Resultado real (`docs/evidencias-playwright/ejecucion.json`):** 62 pruebas implementadas y ejecutadas — **58 aprobadas (93.5%), 4 fallidas, 0 omitidas, 0 flaky**, duración `173.97 s`.
+- **Hallazgos reales confirmados (no ocultados):**
+  - `HALL-001` (CRÍTICA): `resources/views/facturas/formulario-factura.blade.php` líneas 254–261 tiene 2 elementos raíz hermanos dentro de `<template x-for>` para almacenaje, impidiendo que `.period` se renderice en la UI (afecta `ALM-001`, `ALM-002`, `INT-001`).
+  - `HALL-002` (MEDIA): `resources/views/facturas/formulario-factura.blade.php` línea 185 muestra `money(total)` bajo la etiqueta `"Subtotal costos de ingreso"` (afecta `FAC-002`).
+  - Ver también `HALL-003`..`HALL-007` en `docs/evidencias-playwright/registro-hallazgos.md`.
+- **Evidencias:** `docs/evidencias-playwright/matriz-cobertura.md`, `docs/evidencias-playwright/informe-resultados.md`, `docs/evidencias-playwright/registro-hallazgos.md`, `docs/evidencias-playwright/ejecucion.json`, `docs/evidencias-playwright/pdf/`, `docs/evidencias-playwright/responsive/` y `playwright-report/`.
+- **Exclusión mantenida:** SUNAT fuera de alcance permanente (`SUNAT-EXCL`).
+- **Pendiente para 62/62:** autorización del propietario para corregir `HALL-001` y `HALL-002`, y re-ejecutar `npm run test:e2e`.
+
+### Cierre tras corrección de HALL-001 y HALL-002 (24/12/2026)
+- Con autorización del propietario se corrigieron `HALL-001` (se movió `<input type="hidden">` de `id_almacenaje` dentro de `<div class="period">` en `resources/views/facturas/formulario-factura.blade.php`) y `HALL-002` (`money(total)` → `money(ingreso)` en el subtotal de ingreso).
+- Re-ejecución oficial: **Playwright E2E 62/62 aprobadas (100.0%, 0 fallidas, 0 omitidas, 0 flaky, 135.04 s)** contra MariaDB aislado `losandes_e2e_test`; **PHPUnit `FacturaV03Test` + `FacturaFiltrosTest` 11/11 (92 aserciones)**.
+- Evidencias e informes actualizados en `docs/evidencias-playwright/`. Sin commits ni pushes.

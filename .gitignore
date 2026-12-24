@@ -29,3 +29,7 @@ Thumbs.db
 !/storage/**/
 !/storage/**/.gitignore
 /bootstrap/cache/*.php
+/playwright-report/
+/test-results/
+/tests/e2e/.auth/
+/storage/framework/e2e-*
