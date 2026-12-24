@@ -36,10 +36,16 @@ $data['almacenajes'] = old('almacenajes', $factura?->almacenajes->map(fn ($a) =>
     'monto_original' => (float) $a->monto_original, 'moneda' => $a->moneda, 'tipo_cambio' => (float) $a->tipo_cambio,
 ])->all() ?? []);
 $data['version'] = $factura?->updated_at?->toISOString();
+$clientesList = $clientes->map(fn ($c) => [
+    'id_cliente' => $c->id_cliente,
+    'nombre_cliente' => $c->nombre_cliente,
+    'ruc_cliente' => $c->ruc_cliente,
+    'estado' => (bool) $c->estado,
+])->values()->all();
 @endphp
 
 <form id="factura-form" method="POST" action="{{ $factura ? route('facturas.update', $factura) : route('facturas.store') }}"
-      x-data="facturaEditor(@js($data), @js(config('facturacion')), {{ $errors->any() ? 'true' : 'false' }})"
+      x-data="facturaEditor(@js($data), @js(config('facturacion')), {{ $errors->any() ? 'true' : 'false' }}, @js($clientesList))"
       :class="{'context-visible': contextVisible}"
       @submit="submit($event)">
     @csrf
@@ -96,11 +102,55 @@ $data['version'] = $factura?->updated_at?->toISOString();
                 <div class="card-h"><div><h2><span class="section-index">01</span>Datos generales</h2><p>Información básica del ingreso y del cliente</p></div><span class="badge blue">Requeridos: cliente y fecha</span></div>
                 <div class="card-b"><div class="grid3">
                     <div class="field">
-                        <label for="id_cliente">Cliente <span style="color:var(--bad)">*</span></label>
-                        <select name="id_cliente" id="id_cliente" class="control" x-model="data.id_cliente" @change="syncClientName($event)" required>
-                            <option value="">Seleccionar cliente...</option>
-                            @foreach($clientes as $cliente)<option value="{{ $cliente->id_cliente }}">{{ $cliente->nombre_cliente }}{{ $cliente->estado ? '' : ' (inactivo)' }}</option>@endforeach
-                        </select>
+                        <label for="id_cliente_search">Cliente <span style="color:var(--bad)">*</span></label>
+                        <div class="audit-combo" @click.outside="closeClienteMenu()">
+                            <input type="hidden" name="id_cliente" :value="data.id_cliente">
+                            <div class="combo-input-wrap">
+                                <input id="id_cliente_search"
+                                       type="text"
+                                       class="control"
+                                       autocomplete="off"
+                                       role="combobox"
+                                       aria-autocomplete="list"
+                                       aria-controls="form-cliente-listbox"
+                                       :aria-expanded="clienteOpen ? 'true' : 'false'"
+                                       :aria-activedescendant="clienteActiveDescendant"
+                                       x-ref="clienteInput"
+                                       x-model="clienteQuery"
+                                       placeholder="Escribir nombre o RUC del cliente..."
+                                       @focus="openClienteMenu()"
+                                       @input="onClienteInput()"
+                                       @keydown.arrow-down.prevent="moveClienteActive(1)"
+                                       @keydown.arrow-up.prevent="moveClienteActive(-1)"
+                                       @keydown.enter.prevent="onClienteEnter($event)"
+                                       @keydown.escape.prevent="closeClienteMenu()">
+                                <button type="button" class="combo-clear" x-show="clienteQuery" @click="clearCliente()" aria-label="Limpiar cliente">×</button>
+                            </div>
+                            <div class="audit-menu" x-cloak x-show="clienteOpen" x-transition.opacity.duration.150ms>
+                                <div id="form-cliente-listbox" class="audit-options" role="listbox" aria-label="Lista de clientes">
+                                    <template x-for="(cliente, idx) in filteredClientes" :key="cliente.id_cliente">
+                                        <button type="button"
+                                                role="option"
+                                                :id="'form-cliente-opt-' + cliente.id_cliente"
+                                                class="audit-option"
+                                                :class="{ active: idx === clienteActiveIndex || String(cliente.id_cliente) === String(data.id_cliente) }"
+                                                :aria-selected="String(cliente.id_cliente) === String(data.id_cliente) ? 'true' : 'false'"
+                                                @mouseenter="clienteActiveIndex = idx"
+                                                @click="selectCliente(cliente)">
+                                            <span>
+                                                <strong x-text="cliente.nombre_cliente + (cliente.estado ? '' : ' (inactivo)')"></strong>
+                                                <small x-show="cliente.ruc_cliente" x-text="'RUC: ' + cliente.ruc_cliente"></small>
+                                            </span>
+                                            <template x-if="String(cliente.id_cliente) === String(data.id_cliente)">
+                                                <x-icon name="check"/>
+                                            </template>
+                                        </button>
+                                    </template>
+                                    <div class="audit-empty" x-show="filteredClientes.length === 0">No se encontraron clientes.</div>
+                                </div>
+                                <div class="audit-hint">↑↓ para navegar · Enter para seleccionar · Esc para cerrar</div>
+                            </div>
+                        </div>
                         @error('id_cliente')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
                     <x-field name="fecha_emision" label="Fecha de emisión *" type="date" x-model="data.fecha_emision" required/>

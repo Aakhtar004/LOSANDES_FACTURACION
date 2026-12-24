@@ -154,7 +154,7 @@ class FacturaController extends Controller
 
     public function create()
     {
-        $clientes = Cliente::where('estado', 1)->get();
+        $clientes = Cliente::where('estado', 1)->orderBy('nombre_cliente')->get();
 
         return view('facturas.create', compact('clientes'));
     }
@@ -169,7 +169,7 @@ class FacturaController extends Controller
     {
         abort_if((int) $factura->id_usuario_creador !== (int) Auth::id(), 403, 'No tienes permiso para acceder a esta factura.');
 
-        $clientes = Cliente::where('estado', 1)->orWhere('id_cliente', $factura->id_cliente)->get();
+        $clientes = Cliente::where('estado', 1)->orWhere('id_cliente', $factura->id_cliente)->orderBy('nombre_cliente')->get();
 
         $factura->load(['almacenajes', 'salidas', 'pagos']);
 

@@ -16,8 +16,8 @@ export function periods(inicio, fin, compartido, previous = []) {
     }
     return result;
 }
-export default (initial, costs, hasErrors=false) => ({
-    data:structuredClone(initial), costs, busy:false,dirty:false,message:'',draftMessage:'',draftAvailable:false,contextVisible:false,salidaActiva:0,pagoActivo:0,inicio:'',fin:'',moneda:'PEN',tc:1,
+export default (initial, costs, hasErrors=false, clientes=[]) => ({
+    data:structuredClone(initial), costs, clientes, clienteQuery:initial.client_name||'', debouncedClienteQuery:initial.client_name||'', clienteOpen:false, clienteActiveIndex:-1, _clienteTimer:null, busy:false,dirty:false,message:'',draftMessage:'',draftAvailable:false,contextVisible:false,salidaActiva:0,pagoActivo:0,inicio:'',fin:'',moneda:'PEN',tc:1,
     money,
     get saveStateLabel(){return this.message?'Error de validación':this.busy?'Guardando':this.dirty?'Cambios sin guardar':'Sin cambios pendientes';},
     get saveStateShort(){return this.message?'Error':this.busy?'Guardando':this.dirty?'Sin guardar':'Sin cambios';},
@@ -39,7 +39,7 @@ export default (initial, costs, hasErrors=false) => ({
         this.invalid=e=>{if(e.target.name?.startsWith('salidas['))this.salidaActiva=Number(e.target.name.match(/\[(\d+)\]/)[1]);if(e.target.name?.startsWith('pagos['))this.pagoActivo=Number(e.target.name.match(/\[(\d+)\]/)[1]);this.message='Revisa los campos obligatorios e importes antes de guardar.';};
         this.$el.addEventListener('invalid',this.invalid,true);
     },
-    destroy(){clearTimeout(this.timer);this.contextObserver?.disconnect();document.body.classList.remove('context-visible');window.removeEventListener('beforeunload',this.unload);this.$el.removeEventListener('invalid',this.invalid,true);},
+    destroy(){clearTimeout(this.timer);clearTimeout(this._clienteTimer);this.contextObserver?.disconnect();document.body.classList.remove('context-visible');window.removeEventListener('beforeunload',this.unload);this.$el.removeEventListener('invalid',this.invalid,true);},
     hydrate(){
         this.data.salidas ||= []; this.data.pagos ||= []; this.data.almacenajes ||= [];
         this.data.almacenajes=this.data.almacenajes.map(a=>({...a,incluir:a.incluir!==false}));
@@ -48,6 +48,11 @@ export default (initial, costs, hasErrors=false) => ({
         this.moneda=this.data.almacenajes[0]?.moneda??'PEN';
         this.tc=Number(this.data.almacenajes[0]?.tipo_cambio??1);
         this.salidaActiva=this.pagoActivo=0;
+        const found=this.clientes.find(c=>String(c.id_cliente)===String(this.data.id_cliente));
+        const label=this.data.client_name||found?.nombre_cliente||'';
+        this.data.client_name=label;
+        this.clienteQuery=label;
+        this.debouncedClienteQuery=label;
     },
     saveDraft(){if(this.busy)return;try{localStorage.setItem(this.draftKey,JSON.stringify({data:this.data,version:initial.version}));this.draftMessage='Borrador guardado en este navegador.';}catch{this.draftMessage='No se pudo guardar el borrador local.';}},
     restoreDraft(){try{const saved=JSON.parse(localStorage.getItem(this.draftKey));if(saved?.data?.user!==initial.user)throw new Error();if(saved.version!==initial.version&&!confirm('La factura cambió desde este borrador. ¿Recuperar los valores locales?'))return;this.data=saved.data;this.hydrate();this.draftAvailable=false;this.dirty=true;}catch{this.message='No se pudo recuperar el borrador.';}},
@@ -62,6 +67,79 @@ export default (initial, costs, hasErrors=false) => ({
     get saldo(){return round(this.total-this.pagado);},
     get suggested(){return this.data.salidas.length?(this.saldo<=0?'CANCELADO':'ADEUDADO'):(this.pagado>0?'PAGADO':'PENDIENTE');},
     syncClientName(event){this.data.client_name=event.target.selectedOptions[0]?.textContent?.replace(' (inactivo)','')||'';},
+    get filteredClientes(){
+        const q=(this.debouncedClienteQuery||'').toLocaleLowerCase('es-PE').trim();
+        if(!q)return this.clientes;
+        return this.clientes.filter(c=>
+            (c.nombre_cliente||'').toLocaleLowerCase('es-PE').includes(q)
+            ||(c.ruc_cliente||'').toLocaleLowerCase('es-PE').includes(q)
+        );
+    },
+    get clienteActiveDescendant(){
+        if(!this.clienteOpen||this.clienteActiveIndex<0)return null;
+        const item=this.filteredClientes[this.clienteActiveIndex];
+        return item?'form-cliente-opt-'+item.id_cliente:null;
+    },
+    onClienteInput(){
+        this.data.id_cliente='';
+        this.data.client_name='';
+        this.clienteOpen=true;
+        this.clienteActiveIndex=0;
+        clearTimeout(this._clienteTimer);
+        this._clienteTimer=setTimeout(()=>{
+            this.debouncedClienteQuery=this.clienteQuery;
+            this.clienteActiveIndex=this.filteredClientes.length?0:-1;
+        },200);
+    },
+    openClienteMenu(){
+        clearTimeout(this._clienteTimer);
+        this.debouncedClienteQuery=this.clienteQuery;
+        this.clienteOpen=true;
+        this.clienteActiveIndex=this.filteredClientes.length?0:-1;
+    },
+    closeClienteMenu(){
+        this.clienteOpen=false;
+        this.clienteActiveIndex=-1;
+    },
+    selectCliente(cliente){
+        clearTimeout(this._clienteTimer);
+        this.data.id_cliente=String(cliente.id_cliente);
+        this.data.client_name=cliente.nombre_cliente;
+        this.clienteQuery=cliente.nombre_cliente;
+        this.debouncedClienteQuery=cliente.nombre_cliente;
+        this.closeClienteMenu();
+        if(this.message==='Selecciona un cliente de la lista antes de guardar.')this.message='';
+    },
+    clearCliente(){
+        clearTimeout(this._clienteTimer);
+        this.data.id_cliente='';
+        this.data.client_name='';
+        this.clienteQuery='';
+        this.debouncedClienteQuery='';
+        this.clienteOpen=true;
+        this.clienteActiveIndex=this.filteredClientes.length?0:-1;
+        this.$nextTick(()=>this.$refs.clienteInput?.focus());
+    },
+    moveClienteActive(delta){
+        if(!this.clienteOpen){this.openClienteMenu();return;}
+        const total=this.filteredClientes.length;
+        if(!total){this.clienteActiveIndex=-1;return;}
+        this.clienteActiveIndex=this.clienteActiveIndex<0
+            ?(delta>0?0:total-1)
+            :Math.max(0,Math.min(total-1,this.clienteActiveIndex+delta));
+        const item=this.filteredClientes[this.clienteActiveIndex];
+        if(item){
+            this.$nextTick(()=>{
+                document.getElementById('form-cliente-opt-'+item.id_cliente)?.scrollIntoView({block:'nearest'});
+            });
+        }
+    },
+    onClienteEnter(event){
+        if(this.clienteOpen&&this.clienteActiveIndex>=0&&this.filteredClientes[this.clienteActiveIndex]){
+            event.preventDefault();
+            this.selectCliente(this.filteredClientes[this.clienteActiveIndex]);
+        }
+    },
     formatDate(value){if(!value)return '';return new Intl.DateTimeFormat('es-PE',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(value+'T12:00:00Z'));},
     periodDays(period){return Math.round((new Date(period.fecha_fin+'T12:00:00Z')-new Date(period.fecha_inicio+'T12:00:00Z'))/86400000)+1;},
     addSalida(){if(this.data.salidas.length>=150){this.message='Máximo 150 salidas.';return;}this.data.salidas.push({nro_salida:'',...Object.fromEntries(Object.keys(this.costs.salida).map(k=>['costo_sal_'+k,0]))});this.salidaActiva=this.data.salidas.length-1;},
@@ -71,5 +149,5 @@ export default (initial, costs, hasErrors=false) => ({
     removePeriodo(i){if(confirm('¿Quitar este período de almacenaje y su monto?'))this.data.almacenajes.splice(i,1);},
     syncAlmacenaje(){if(this.moneda==='PEN')this.tc=1;this.data.almacenajes.forEach(a=>{a.moneda=this.moneda;a.tipo_cambio=this.moneda==='PEN'?1:this.tc;});},
     generatePeriods(){try{const result=periods(this.inicio,this.fin,this.data.almacenaje_modo_compartido,this.data.almacenajes);if(this.data.almacenajes.some(a=>Number(a.monto_original)>0&&!result.some(b=>a.fecha_inicio===b.fecha_inicio&&a.fecha_fin===b.fecha_fin))&&!confirm('El rango cambia períodos con montos. ¿Continuar conservando los importes por orden?'))return;this.data.almacenajes=result;this.syncAlmacenaje();this.message='';}catch(e){this.message=e.message;}},
-    submit(e){if(this.busy){e.preventDefault();return;}if(!Number.isFinite(this.total)||this.total>99999999.99){e.preventDefault();this.message='El total excede el límite permitido.';return;}this.busy=true;clearTimeout(this.timer);},
+    submit(e){if(this.busy){e.preventDefault();return;}if(!this.data.id_cliente){e.preventDefault();this.message='Selecciona un cliente de la lista antes de guardar.';this.openClienteMenu();this.$nextTick(()=>this.$refs.clienteInput?.focus());return;}if(!Number.isFinite(this.total)||this.total>99999999.99){e.preventDefault();this.message='El total excede el límite permitido.';return;}this.busy=true;clearTimeout(this.timer);},
 });
